@@ -6,107 +6,44 @@ import { generateToken, AuthRequest, authMiddleware } from '../middleware/auth.j
 const router = Router();
 const prisma = new PrismaClient();
 
-// Login con username e password
+function publicUser(user: any) {
+  return {
+    id: user.id, username: user.username, name: user.name, surname: user.surname,
+    roles: user.roles, role: user.roles[0], barcode: user.barcode,
+  };
+}
+
 router.post('/login', async (req: AuthRequest, res: Response) => {
   try {
     const { username, password } = req.body;
-
-    if (!username || !password) {
-      return res.status(400).json({ error: 'Username e password sono obbligatori' });
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { username },
-    });
-
-    if (!user || !user.active) {
-      return res.status(401).json({ error: 'Credenziali non valide' });
-    }
-
-    const validPassword = await bcrypt.compare(password, user.passwordHash);
-    if (!validPassword) {
-      return res.status(401).json({ error: 'Credenziali non valide' });
-    }
-
-    const token = generateToken(user.id, user.role);
-
-    res.json({
-      token,
-      user: {
-        id: user.id,
-        username: user.username,
-        name: user.name,
-        surname: user.surname,
-        role: user.role,
-        barcode: user.barcode,
-      },
-    });
-  } catch (error) {
-    console.error('Errore login:', error);
-    res.status(500).json({ error: 'Errore del server' });
-  }
+    if (!username || !password) return res.status(400).json({ error: 'Username e password sono obbligatori' });
+    const user = await prisma.user.findUnique({ where: { username: String(username).trim().toLowerCase() } });
+    if (!user || !user.active) return res.status(401).json({ error: 'Credenziali non valide' });
+    const valid = await bcrypt.compare(password, user.passwordHash);
+    if (!valid) return res.status(401).json({ error: 'Credenziali non valide' });
+    res.json({ token: generateToken(user.id, user.roles), user: publicUser(user) });
+  } catch (e) { console.error('Errore login:', e); res.status(500).json({ error: 'Errore del server' }); }
 });
 
-// Login con barcode
 router.post('/login/barcode', async (req: AuthRequest, res: Response) => {
   try {
     const { barcode } = req.body;
-
-    if (!barcode) {
-      return res.status(400).json({ error: 'Barcode obbligatorio' });
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { barcode },
-    });
-
-    if (!user || !user.active) {
-      return res.status(401).json({ error: 'Barcode non valido' });
-    }
-
-    const token = generateToken(user.id, user.role);
-
-    res.json({
-      token,
-      user: {
-        id: user.id,
-        username: user.username,
-        name: user.name,
-        surname: user.surname,
-        role: user.role,
-        barcode: user.barcode,
-      },
-    });
-  } catch (error) {
-    console.error('Errore login barcode:', error);
-    res.status(500).json({ error: 'Errore del server' });
-  }
+    if (!barcode) return res.status(400).json({ error: 'Barcode obbligatorio' });
+    const user = await prisma.user.findUnique({ where: { barcode: String(barcode).trim().toUpperCase() } });
+    if (!user || !user.active) return res.status(401).json({ error: 'Barcode non valido' });
+    res.json({ token: generateToken(user.id, user.roles), user: publicUser(user) });
+  } catch (e) { console.error('Errore login barcode:', e); res.status(500).json({ error: 'Errore del server' }); }
 });
 
-// Verifica sessione (opzionale)
 router.get('/me', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.userId },
-      select: {
-        id: true,
-        username: true,
-        name: true,
-        surname: true,
-        role: true,
-        barcode: true,
-      },
+      select: { id: true, username: true, name: true, surname: true, roles: true, barcode: true, active: true },
     });
-
-    if (!user) {
-      return res.status(404).json({ error: 'Utente non trovato' });
-    }
-
-    res.json(user);
-  } catch (error) {
-    console.error('Errore verifica sessione:', error);
-    res.status(500).json({ error: 'Errore del server' });
-  }
+    if (!user || !user.active) return res.status(404).json({ error: 'Utente non trovato' });
+    res.json(publicUser(user));
+  } catch (e) { console.error('Errore verifica sessione:', e); res.status(500).json({ error: 'Errore del server' }); }
 });
 
 export default router;

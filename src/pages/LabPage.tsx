@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ticketsApi } from '../services/api';
 import type { Ticket, TicketNote, TicketStatus } from '../types';
+import { createPortal } from 'react-dom';
+import PrintDocument from '../components/PrintDocument';
+import NotesPanel from '../components/NotesPanel';
 
 export default function LabPage() {
   const { id } = useParams<{ id: string }>();
@@ -9,8 +12,7 @@ export default function LabPage() {
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [notes, setNotes] = useState<TicketNote[]>([]);
   const [loading, setLoading] = useState(true);
-  const [newNote, setNewNote] = useState('');
-  const [isInternal, setIsInternal] = useState(false);
+  const [printMode, setPrintMode] = useState<'checkin' | 'checkout'>('checkin');
 
   useEffect(() => {
     if (id) {
@@ -21,13 +23,18 @@ export default function LabPage() {
   const loadTicket = async () => {
     try {
       const data = await ticketsApi.getById(id!);
-      setTicket(data.ticket);
-      setNotes(data.notes);
+      setTicket(data);
+      setNotes(data.notes || []);
     } catch (error) {
       console.error('Errore caricamento ticket:', error);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handlePrint = (mode: 'checkin' | 'checkout') => {
+    setPrintMode(mode);
+    setTimeout(() => window.print(), 120);
   };
 
   const handleStatusChange = async (newStatus: TicketStatus) => {
@@ -42,17 +49,8 @@ export default function LabPage() {
     }
   };
 
-  const handleAddNote = async () => {
-    if (!ticket || !newNote.trim()) return;
-
-    try {
-      await ticketsApi.addNote(ticket.id, newNote, isInternal);
-      setNewNote('');
-      await loadTicket();
-    } catch (error) {
-      console.error('Errore aggiunta nota:', error);
-      alert('Errore durante l\'aggiunta della nota');
-    }
+  const handleNoteAdded = (note: TicketNote) => {
+    setNotes((prev) => [note, ...prev]);
   };
 
   const getStatusLabel = (status: string) => {
@@ -99,6 +97,7 @@ export default function LabPage() {
 
   return (
     <div className="max-w-6xl mx-auto">
+      {createPortal(<PrintDocument ticket={ticket} notes={notes} mode={printMode} />, document.body)}
       <div className="mb-6">
         <button
           onClick={() => navigate('/')}
@@ -156,74 +155,7 @@ export default function LabPage() {
             </div>
           </div>
 
-          {/* Note */}
-          <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Note</h2>
-            
-            {/* Lista Note */}
-            <div className="space-y-3 mb-6 max-h-96 overflow-y-auto">
-              {notes.map((note) => (
-                <div
-                  key={note.id}
-                  className={`p-3 rounded-md ${
-                    note.isInternal ? 'bg-yellow-50 border border-yellow-200' : 'bg-blue-50 border border-blue-200'
-                  }`}
-                >
-                  <div className="flex items-start justify-between mb-2">
-                    <div className="text-sm font-medium text-gray-900">
-                      {note.author.name} {note.author.surname}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {note.isInternal && (
-                        <span className="text-xs bg-yellow-200 text-yellow-800 px-2 py-0.5 rounded">
-                          Interno
-                        </span>
-                      )}
-                      <span className="text-xs text-gray-500">
-                        {new Date(note.createdAt).toLocaleString('it-IT')}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="text-sm text-gray-700 whitespace-pre-wrap">{note.content}</p>
-                </div>
-              ))}
-              {notes.length === 0 && (
-                <div className="text-center py-8 text-gray-500">
-                  Nessuna nota
-                </div>
-              )}
-            </div>
-
-            {/* Aggiungi Nota */}
-            <div className="border-t border-gray-200 pt-4">
-              <div className="mb-3">
-                <label className="flex items-center">
-                  <input
-                    type="checkbox"
-                    checked={isInternal}
-                    onChange={(e) => setIsInternal(e.target.checked)}
-                    className="mr-2"
-                  />
-                  <span className="text-sm text-gray-700">Nota interna (non visibile al cliente)</span>
-                </label>
-              </div>
-              <textarea
-                value={newNote}
-                onChange={(e) => setNewNote(e.target.value)}
-                rows={3}
-                placeholder="Scrivi una nota..."
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              <button
-                onClick={handleAddNote}
-                disabled={!newNote.trim()}
-                className="mt-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                Aggiungi Nota
-              </button>
-            </div>
-          </div>
-        </div>
+          <NotesPanel ticketId={ticket.id} notes={notes} onNoteAdded={handleNoteAdded} />        </div>
 
         {/* Colonna Destra: Stato */}
         <div className="space-y-6">
@@ -287,12 +219,14 @@ export default function LabPage() {
 
           {/* Azioni */}
           <div className="bg-white rounded-lg shadow p-6">
-            <button
-              onClick={() => window.print()}
-              className="w-full px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors"
-            >
-              Stampa Documento
-            </button>
+            <div className="space-y-2">
+              <button onClick={() => handlePrint('checkin')} className="w-full px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors">
+                Stampa Accettazione
+              </button>
+              <button onClick={() => handlePrint('checkout')} className="w-full px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors">
+                Stampa Ritiro
+              </button>
+            </div>
           </div>
         </div>
       </div>

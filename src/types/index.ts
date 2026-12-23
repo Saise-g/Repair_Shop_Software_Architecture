@@ -1,9 +1,13 @@
+export type UserRole = 'ADMIN' | 'RECEPTIONIST' | 'TECHNICIAN';
+
 export interface User {
   id: string;
   username: string;
   name: string;
   surname: string;
   role: 'ADMIN' | 'RECEPTIONIST' | 'TECHNICIAN';
+  roles: UserRole[];
+  role?: UserRole;
   barcode?: string;
 }
 

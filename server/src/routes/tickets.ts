@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { PrismaClient, TicketStatus } from '@prisma/client';
+import { PrismaClient, TicketStatus, Prisma } from '@prisma/client';
 import { AuthRequest, authMiddleware } from '../middleware/auth.js';
 
 const router = Router();
@@ -29,7 +29,24 @@ async function generateTicketNumber(): Promise<string> {
 // Lista tutti i ticket
 router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
+    const q = String(req.query.q ?? '').trim();
+    const where: Prisma.TicketWhereInput = {};
+    if (q) {
+      where.OR = [
+        { ticketNumber: { contains: q, mode: 'insensitive' } },
+        { deviceDescription: { contains: q, mode: 'insensitive' } },
+        { issueDescription: { contains: q, mode: 'insensitive' } },
+        { customer: { OR: [
+          { name: { contains: q, mode: 'insensitive' } },
+          { surname: { contains: q, mode: 'insensitive' } },
+          { phone: { contains: q, mode: 'insensitive' } },
+        ] } },
+      ];
+    }
+
     const tickets = await prisma.ticket.findMany({
+      where,
+      take: q ? 25 : 200,
       include: {
         customer: true,
         category: true,

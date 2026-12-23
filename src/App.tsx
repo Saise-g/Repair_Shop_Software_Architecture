@@ -1,10 +1,42 @@
-import { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import CheckinPage from './pages/CheckinPage';
 import LabPage from './pages/LabPage';
+import GlobalSearch from './components/GlobalSearch';
+import UsersPage from './pages/UsersPage';
+import CustomersPage from './pages/CustomersPage';
+import SettingsPage from './pages/SettingsPage';
 import type { User } from './types';
+
+function rolesOf(user: User): string[] {
+  return user.roles ?? (user.role ? [user.role] : []);
+}
+const ROLE_LABEL: Record<string, string> = { ADMIN: 'Amministratore', RECEPTIONIST: 'Receptionist', TECHNICIAN: 'Tecnico' };
+function roleSummary(user: User) {
+  const r = rolesOf(user);
+  return r.length ? r.map((x) => ROLE_LABEL[x] ?? x).join(' + ') : 'Nessun ruolo';
+}
+function AdminRoute({ children }: { children: React.ReactNode }) {
+  const navigate = useNavigate();
+  let user: User = {} as User;
+  try { user = JSON.parse(localStorage.getItem('user') || '{}'); } catch { user = {} as User; }
+  const isAdmin = rolesOf(user).includes('ADMIN');
+  useEffect(() => { if (!isAdmin) navigate('/'); }, [isAdmin, navigate]);
+  if (!isAdmin) return null;
+  return <>{children}</>;
+}
+function useShopSettings() {
+  const [settings, setSettings] = useState<any>(null);
+  useEffect(() => {
+    const load = () => fetch('/api/settings').then(r => r.ok ? r.json() : null).then(v => v && setSettings(v)).catch(() => {});
+    load();
+    window.addEventListener('shop-settings-updated', load);
+    return () => window.removeEventListener('shop-settings-updated', load);
+  }, []);
+  return settings;
+}
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
@@ -25,8 +57,17 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 function Layout({ children }: { children: React.ReactNode }) {
+  const shop = useShopSettings();
   const navigate = useNavigate();
+  const location = useLocation();
   const user: User = JSON.parse(localStorage.getItem('user') || '{}');
+  const isAdmin = rolesOf(user).includes('ADMIN');
+  const navClass = (path: string) =>
+    `relative pb-0.5 text-sm font-semibold transition ${
+      location.pathname === path
+        ? 'text-cyan-700 after:absolute after:-bottom-1 after:left-0 after:h-0.5 after:w-full after:rounded-full after:bg-cyan-600'
+        : 'text-gray-700 hover:text-gray-900'
+    }`;
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -39,46 +80,33 @@ function Layout({ children }: { children: React.ReactNode }) {
       {/* Header */}
       <header className="bg-white shadow-sm border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center">
-              <h1 
-                className="text-xl font-bold text-gray-900 cursor-pointer"
-                onClick={() => navigate('/')}
-              >
-                Centro Riparazioni
+          <div className="flex items-center gap-4 h-16">
+            <button onClick={() => navigate('/')} className="flex items-center gap-3 shrink-0">
+              {shop?.logoBase64 || shop?.logoUrl ? (
+                <img src={shop.logoBase64 || shop.logoUrl} alt={shop.name || ''} className="h-10 w-auto max-w-[160px] object-contain" />
+              ) : null}
+              <h1 className="text-lg font-bold text-gray-900 leading-tight text-left">
+                {shop?.name || 'Centro Riparazioni'}
+                {shop?.phone && <span className="block text-[11px] font-normal text-slate-500">{shop.phone}</span>}
               </h1>
-            </div>
-            
-            <nav className="flex items-center gap-6">
-              <button
-                onClick={() => navigate('/')}
-                className="text-gray-700 hover:text-gray-900"
-              >
-                Dashboard
-              </button>
-              <button
-                onClick={() => navigate('/checkin')}
-                className="text-gray-700 hover:text-gray-900"
-              >
-                Check-in
-              </button>
-              
-              <div className="flex items-center gap-3 pl-6 border-l border-gray-200">
+            </button>
+            <div className="flex-1 min-w-0 hidden md:block"><GlobalSearch /></div>
+            <nav className="flex items-center gap-4 shrink-0">
+              <button onClick={() => navigate('/')} className={navClass('/')}>Dashboard</button>
+              <button onClick={() => navigate('/checkin')} className={navClass('/checkin')}>Check-in</button>
+              <button onClick={() => navigate('/clienti')} className={navClass('/clienti')}>Clienti</button>
+              {isAdmin && (
+                <>
+                  <button onClick={() => navigate('/utenti')} className={navClass('/utenti')}>Account</button>
+                  <button onClick={() => navigate('/impostazioni')} className={navClass('/impostazioni')}>Impostazioni</button>
+                </>
+              )}
+              <div className="flex items-center gap-3 pl-4 border-l border-gray-200">
                 <div className="text-sm text-right">
-                  <div className="font-medium text-gray-900">
-                    {user.name} {user.surname}
-                  </div>
-                  <div className="text-gray-500 text-xs">
-                    {user.role === 'ADMIN' ? 'Amministratore' : 
-                     user.role === 'RECEPTIONIST' ? 'Receptionist' : 'Tecnico'}
-                  </div>
+                  <div className="font-medium text-gray-900">{user.name} {user.surname}</div>
+                  <div className="text-gray-500 text-xs">{roleSummary(user)}</div>
                 </div>
-                <button
-                  onClick={handleLogout}
-                  className="px-3 py-1.5 text-sm bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors"
-                >
-                  Esci
-                </button>
+                <button onClick={handleLogout} className="px-3 py-1.5 text-sm bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors">Esci</button>
               </div>
             </nav>
           </div>
@@ -132,6 +160,11 @@ function App() {
           }
         />
         
+        <Route path="/utenti" element={<ProtectedRoute><AdminRoute><Layout><UsersPage /></Layout></AdminRoute></ProtectedRoute>} />
+        <Route path="/clienti" element={<ProtectedRoute><Layout><CustomersPage /></Layout></ProtectedRoute>} />
+        <Route path="/clienti/:id" element={<ProtectedRoute><Layout><CustomersPage /></Layout></ProtectedRoute>} />
+        <Route path="/impostazioni" element={<ProtectedRoute><AdminRoute><Layout><SettingsPage /></Layout></AdminRoute></ProtectedRoute>} />
+
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

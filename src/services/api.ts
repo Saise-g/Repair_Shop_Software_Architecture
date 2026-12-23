@@ -69,6 +69,11 @@ export const customersApi = {
     const response = await api.get(`/api/customers/search?q=${query}`);
     return response.data;
   },
+
+  update: async (id: string, data: any) => {
+    const response = await api.patch(`/api/customers/${id}`, data);
+    return response.data;
+  },
 };
 
 export const categoriesApi = {
@@ -111,14 +116,36 @@ export const ticketsApi = {
 };
 
 export const usersApi = {
-  getAll: async () => {
-    const response = await api.get('/api/users');
+  getAll: async (params?: Record<string, string>) => {
+    const response = await api.get('/api/users', { params });
     return response.data;
   },
-
   create: async (data: any) => {
     const response = await api.post('/api/users', data);
     return response.data;
+  },
+  update: async (id: string, data: any) => {
+    const response = await api.patch(`/api/users/${id}`, data);
+    return response.data;
+  },
+  archive: async (id: string) => {
+    const response = await api.delete(`/api/users/${id}`);
+    return response.data;
+  },
+  restore: async (id: string) => {
+    const response = await api.post(`/api/users/${id}/restore`, {});
+    return response.data;
+  },
+};
+
+export const settingsApi = {
+  get: async () => {
+    const r = await api.get('/api/settings');
+    return r.data;
+  },
+  update: async (data: any) => {
+    const r = await api.patch('/api/settings', data);
+    return r.data;
   },
 };
 

@@ -6,6 +6,7 @@ import customerRoutes from './routes/customers.js';
 import categoryRoutes from './routes/categories.js';
 import ticketRoutes from './routes/tickets.js';
 import userRoutes from './routes/users.js';
+import settingsRoutes from './routes/settings.js';
 import mediaRoutes from './routes/media.js';
 import { startCleanupJob } from './jobs/cleanup.js';
 
@@ -44,6 +45,7 @@ app.use('/api/customers', customerRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/tickets', ticketRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/settings', settingsRoutes);
 app.use('/api/media', mediaRoutes);
 
 // Root

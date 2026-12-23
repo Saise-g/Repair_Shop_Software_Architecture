@@ -16,7 +16,7 @@ async function main() {
       passwordHash: adminPassword,
       name: 'Admin',
       surname: 'Sistema',
-      role: UserRole.ADMIN,
+      roles: [UserRole.ADMIN],
       barcode: 'ADMIN001',
     },
   });
@@ -32,7 +32,7 @@ async function main() {
       passwordHash: receptionistPassword,
       name: 'Mario',
       surname: 'Rossi',
-      role: UserRole.RECEPTIONIST,
+      roles: [UserRole.RECEPTIONIST],
       barcode: 'REC001',
     },
   });
@@ -48,11 +48,35 @@ async function main() {
       passwordHash: technicianPassword,
       name: 'Luigi',
       surname: 'Bianchi',
-      role: UserRole.TECHNICIAN,
+      roles: [UserRole.TECHNICIAN],
       barcode: 'TECH001',
     },
   });
   console.log('✅ Technician user created:', technician.username);
+
+  // Account multi-ruolo di esempio (tecnico + admin)
+  const capoPassword = await bcrypt.hash('capo123', 10);
+  await prisma.user.upsert({
+    where: { username: 'capotecnico' },
+    update: {},
+    create: {
+      username: 'capotecnico',
+      passwordHash: capoPassword,
+      name: 'Giulia',
+      surname: 'Ferrari',
+      roles: [UserRole.TECHNICIAN, UserRole.ADMIN],
+      barcode: 'CAPO001',
+    },
+  });
+  console.log('Multi-role user: capotecnico');
+
+  // Impostazioni negozio singleton
+  await prisma.shopSettings.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1 },
+  });
+  console.log('Shop settings initialized');
 
   // Crea categorie di default
   const categories = ['PC Desktop', 'PC Portatile', 'Smartphone', 'Tablet', 'Console', 'Altro'];

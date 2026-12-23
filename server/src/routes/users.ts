@@ -1,118 +1,162 @@
 import { Router, Response } from 'express';
 import { PrismaClient, UserRole } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { AuthRequest, authMiddleware } from '../middleware/auth.js';
+import { z } from 'zod';
+import { AuthRequest, authMiddleware, requireAdmin } from '../middleware/auth.js';
 
 const router = Router();
 const prisma = new PrismaClient();
+const ROLE_VALUES = ['ADMIN', 'RECEPTIONIST', 'TECHNICIAN'] as const;
 
-// Lista tutti gli utenti
-router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
-  try {
-    const users = await prisma.user.findMany({
-      where: { active: true },
-      select: {
-        id: true,
-        username: true,
-        name: true,
-        surname: true,
-        role: true,
-        barcode: true,
-        createdAt: true,
-      },
-      orderBy: { name: 'asc' },
-    });
-    res.json(users);
-  } catch (error) {
-    console.error('Errore lista utenti:', error);
-    res.status(500).json({ error: 'Errore del server' });
-  }
+const userSelect = {
+  id: true, username: true, name: true, surname: true, roles: true,
+  barcode: true, active: true, createdAt: true, updatedAt: true,
+  _count: { select: { createdTickets: true, assignedTickets: true, notes: true } },
+};
+
+function serialize(u: any) { return { ...u, role: u.roles[0] }; }
+
+const usernameRule = z.string().trim().toLowerCase()
+  .regex(/^[a-z0-9._-]{3,32}$/, 'Username: 3-32 caratteri, solo minuscole, numeri, punto, underscore, trattino');
+const rolesRule = z.array(z.enum(ROLE_VALUES)).min(1, 'Seleziona almeno un ruolo').max(3)
+  .transform((r) => Array.from(new Set(r)) as UserRole[]);
+
+const createSchema = z.object({
+  username: usernameRule,
+  name: z.string().trim().min(1, 'Nome obbligatorio').max(60),
+  surname: z.string().trim().min(1, 'Cognome obbligatorio').max(60),
+  password: z.string().min(8, 'La password deve avere almeno 8 caratteri').max(128),
+  roles: rolesRule,
+  barcode: z.string().trim().toUpperCase().min(3).max(32).optional().or(z.literal('')),
+  active: z.boolean().optional(),
 });
 
-// Crea nuovo utente (solo admin)
-router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
+const updateSchema = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
+  surname: z.string().trim().min(1).max(60).optional(),
+  roles: rolesRule.optional(),
+  barcode: z.string().trim().toUpperCase().min(3).max(32).nullable().optional(),
+  active: z.boolean().optional(),
+  password: z.string().min(8).max(128).optional(),
+});
+
+function firstIssue(err: z.ZodError) { return err.issues[0]?.message ?? 'Dati non validi'; }
+
+async function generateBarcode(surname: string): Promise<string> {
+  const prefix = (surname.replace(/[^A-Za-z]/g, '').toUpperCase() + 'XXX').slice(0, 3);
+  for (let i = 0; i < 60; i++) {
+    const candidate = `${prefix}${String(Math.floor(Math.random() * 900) + 100)}`;
+    const taken = await prisma.user.findUnique({ where: { barcode: candidate } });
+    if (!taken) return candidate;
+  }
+  return `OP${Date.now().toString().slice(-8)}`;
+}
+
+async function otherActiveAdmins(excludeId: string) {
+  return prisma.user.count({ where: { active: true, roles: { has: UserRole.ADMIN }, id: { not: excludeId } } });
+}
+
+router.use(authMiddleware, requireAdmin);
+
+router.get('/', async (req: AuthRequest, res: Response) => {
   try {
-    // Verifica permessi admin
-    if (req.userRole !== 'ADMIN') {
-      return res.status(403).json({ error: 'Solo gli amministratori possono creare utenti' });
+    const q = String(req.query.q ?? '').trim();
+    const role = String(req.query.role ?? '').trim();
+    const status = String(req.query.status ?? 'all').trim();
+    const where: Record<string, unknown> = {};
+    if (q) where.OR = [
+      { name: { contains: q, mode: 'insensitive' } },
+      { surname: { contains: q, mode: 'insensitive' } },
+      { username: { contains: q, mode: 'insensitive' } },
+      { barcode: { contains: q, mode: 'insensitive' } },
+    ];
+    if (ROLE_VALUES.includes(role as UserRole)) where.roles = { has: role as UserRole };
+    if (status === 'active') where.active = true;
+    if (status === 'archived') where.active = false;
+    const users = await prisma.user.findMany({ where, select: userSelect, orderBy: [{ active: 'desc' }, { surname: 'asc' }] });
+    res.json(users.map(serialize));
+  } catch (e) { console.error('Errore lista utenti:', e); res.status(500).json({ error: 'Errore del server' }); }
+});
+
+router.post('/', async (req: AuthRequest, res: Response) => {
+  const parsed = createSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: firstIssue(parsed.error) });
+  try {
+    const data = parsed.data;
+    const existing = await prisma.user.findUnique({ where: { username: data.username } });
+    if (existing) return res.status(409).json({ error: `L'username "${data.username}" è già in uso` });
+    let barcode = data.barcode && data.barcode.length >= 3 ? data.barcode : await generateBarcode(data.surname);
+    const clash = await prisma.user.findUnique({ where: { barcode } });
+    if (clash) {
+      if (data.barcode) return res.status(409).json({ error: `Il barcode "${barcode}" è già assegnato` });
+      barcode = await generateBarcode(data.surname);
     }
-
-    const { username, password, name, surname, role, barcode } = req.body;
-
-    if (!username || !password || !name || !surname || !role) {
-      return res.status(400).json({ error: 'Tutti i campi sono obbligatori' });
-    }
-
-    const validRoles: UserRole[] = ['ADMIN', 'RECEPTIONIST', 'TECHNICIAN'];
-    if (!validRoles.includes(role)) {
-      return res.status(400).json({ error: 'Ruolo non valido' });
-    }
-
-    // Verifica username univoco
-    const existingUser = await prisma.user.findUnique({
-      where: { username },
-    });
-
-    if (existingUser) {
-      return res.status(400).json({ error: 'Username già esistente' });
-    }
-
-    // Verifica barcode univoco (se fornito)
-    if (barcode) {
-      const existingBarcode = await prisma.user.findUnique({
-        where: { barcode },
-      });
-
-      if (existingBarcode) {
-        return res.status(400).json({ error: 'Barcode già in uso' });
-      }
-    }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-
-    const user = await prisma.user.create({
+    const created = await prisma.user.create({
       data: {
-        username,
-        passwordHash,
-        name,
-        surname,
-        role,
-        barcode: barcode || null,
+        username: data.username, name: data.name, surname: data.surname,
+        passwordHash: await bcrypt.hash(data.password, 10),
+        roles: data.roles, barcode, active: data.active ?? true,
       },
-      select: {
-        id: true,
-        username: true,
-        name: true,
-        surname: true,
-        role: true,
-        barcode: true,
-      },
+      select: userSelect,
     });
-
-    res.status(201).json(user);
-  } catch (error) {
-    console.error('Errore creazione utente:', error);
-    res.status(500).json({ error: 'Errore del server' });
-  }
+    res.status(201).json(serialize(created));
+  } catch (e) { console.error('Errore creazione utente:', e); res.status(500).json({ error: 'Errore durante la creazione' }); }
 });
 
-// Disattiva utente
-router.delete('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
+router.patch('/:id', async (req: AuthRequest, res: Response) => {
+  const parsed = updateSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: firstIssue(parsed.error) });
   try {
-    if (req.userRole !== 'ADMIN') {
-      return res.status(403).json({ error: 'Solo gli amministratori possono disattivare utenti' });
+    const target = await prisma.user.findUnique({ where: { id: req.params.id } });
+    if (!target) return res.status(404).json({ error: 'Account non trovato' });
+    const data = parsed.data;
+    const nextRoles = data.roles ?? target.roles;
+    const nextActive = data.active ?? target.active;
+    const isSelf = target.id === req.userId;
+    if (isSelf && data.active === false) return res.status(400).json({ error: 'Non puoi disattivare il tuo stesso account' });
+    if (isSelf && !nextRoles.includes(UserRole.ADMIN)) return res.status(400).json({ error: 'Non puoi rimuovere il ruolo Admin dal tuo account' });
+    const losesAdmin = target.active && target.roles.includes(UserRole.ADMIN) && !(nextActive && nextRoles.includes(UserRole.ADMIN));
+    if (losesAdmin && (await otherActiveAdmins(target.id)) === 0) return res.status(400).json({ error: 'Deve restare almeno un amministratore attivo' });
+    if (data.barcode) {
+      const clash = await prisma.user.findFirst({ where: { barcode: data.barcode, id: { not: target.id } } });
+      if (clash) return res.status(409).json({ error: `Il barcode "${data.barcode}" è già assegnato` });
     }
-
-    await prisma.user.update({
-      where: { id: req.params.id },
-      data: { active: false },
+    const updated = await prisma.user.update({
+      where: { id: target.id },
+      data: {
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.surname !== undefined ? { surname: data.surname } : {}),
+        ...(data.roles !== undefined ? { roles: data.roles } : {}),
+        ...(data.barcode !== undefined ? { barcode: data.barcode || null } : {}),
+        ...(data.active !== undefined ? { active: data.active } : {}),
+        ...(data.password ? { passwordHash: await bcrypt.hash(data.password, 10) } : {}),
+      },
+      select: userSelect,
     });
+    res.json(serialize(updated));
+  } catch (e) { console.error('Errore aggiornamento utente:', e); res.status(500).json({ error: 'Errore durante l\'aggiornamento' }); }
+});
 
-    res.json({ message: 'Utente disattivato' });
-  } catch (error) {
-    console.error('Errore disattivazione utente:', error);
-    res.status(500).json({ error: 'Errore del server' });
-  }
+router.delete('/:id', async (req: AuthRequest, res: Response) => {
+  try {
+    const target = await prisma.user.findUnique({ where: { id: req.params.id } });
+    if (!target) return res.status(404).json({ error: 'Account non trovato' });
+    if (target.id === req.userId) return res.status(400).json({ error: 'Non puoi archiviare il tuo stesso account' });
+    if (target.active && target.roles.includes(UserRole.ADMIN) && (await otherActiveAdmins(target.id)) === 0) {
+      return res.status(400).json({ error: 'Deve restare almeno un amministratore attivo' });
+    }
+    const archived = await prisma.user.update({ where: { id: target.id }, data: { active: false }, select: userSelect });
+    res.json(serialize(archived));
+  } catch (e) { console.error('Errore archiviazione:', e); res.status(500).json({ error: 'Errore durante l\'archiviazione' }); }
+});
+
+router.post('/:id/restore', async (req: AuthRequest, res: Response) => {
+  try {
+    const target = await prisma.user.findUnique({ where: { id: req.params.id } });
+    if (!target) return res.status(404).json({ error: 'Account non trovato' });
+    const restored = await prisma.user.update({ where: { id: target.id }, data: { active: true }, select: userSelect });
+    res.json(serialize(restored));
+  } catch (e) { console.error('Errore ripristino:', e); res.status(500).json({ error: 'Errore durante il ripristino' }); }
 });
 
 export default router;

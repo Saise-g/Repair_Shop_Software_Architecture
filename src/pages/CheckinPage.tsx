@@ -86,7 +86,7 @@ export default function CheckinPage() {
       });
       
       alert(`Ticket creato con successo!\nNumero: ${ticket.ticketNumber}`);
-      navigate('/');
+      navigate(`/lab/${ticket.id}`);
     } catch (error) {
       console.error('Errore creazione ticket:', error);
       alert('Errore durante la creazione del ticket');
