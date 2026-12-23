@@ -69,21 +69,13 @@ npm run dev
 
 La configurazione iniziale funziona solo con `localhost`. Se apri il sito tramite l'IP della macchina che lo ospita (es. `http://192.168.1.50:3000`) compare «Credenziali non valide», anche se sono corrette.
 
-In `docker-compose.yml`, usa l'IP della tua macchina al posto di `192.168.1.50`:
+Nella cartella principale crea un file `.env` (o aggiungi la riga a quello esistente) con l'IP della macchina che ospita il sito:
 
-```yaml
-  backend:
-    environment:
-      # aggiungi questa riga alle variabili già presenti
-      FRONTEND_URL: http://192.168.1.50:3000
-
-  frontend:
-    # aggiungi questo blocco
-    environment:
-      VITE_API_URL: http://192.168.1.50:4000
+```
+HOST_IP=<IP_DELLA_MACCHINA>
 ```
 
-Poi applica le modifiche con `docker compose up -d` e ricarica la pagina con Ctrl+F5.
+Poi applica la modifica con `docker compose up -d` e ricarica la pagina con Ctrl+F5. Il file `.env` è ignorato da Git, quindi l'IP non viene pubblicato. Senza `HOST_IP` il sistema usa `localhost`.
 
 - Da questo momento usa sempre l'indirizzo con l'IP, anche sulla macchina stessa.
 - Prenota l'IP nel router, così non cambia.
