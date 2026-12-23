@@ -1,0 +1,125 @@
+import axios from 'axios';
+import type { LoginCredentials, AuthResponse } from '../types';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+
+const api = axios.create({
+  baseURL: API_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Aggiungi token JWT a ogni richiesta
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Gestione errori
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
+export const authApi = {
+  login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
+    const response = await api.post('/api/auth/login', credentials);
+    return response.data;
+  },
+
+  loginWithBarcode: async (barcode: string): Promise<AuthResponse> => {
+    const response = await api.post('/api/auth/login/barcode', { barcode });
+    return response.data;
+  },
+
+  logout: () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+  },
+};
+
+export const customersApi = {
+  getAll: async () => {
+    const response = await api.get('/api/customers');
+    return response.data;
+  },
+
+  getById: async (id: string) => {
+    const response = await api.get(`/api/customers/${id}`);
+    return response.data;
+  },
+
+  create: async (data: any) => {
+    const response = await api.post('/api/customers', data);
+    return response.data;
+  },
+
+  search: async (query: string) => {
+    const response = await api.get(`/api/customers/search?q=${query}`);
+    return response.data;
+  },
+};
+
+export const categoriesApi = {
+  getAll: async () => {
+    const response = await api.get('/api/categories');
+    return response.data;
+  },
+
+  create: async (name: string) => {
+    const response = await api.post('/api/categories', { name });
+    return response.data;
+  },
+};
+
+export const ticketsApi = {
+  getAll: async () => {
+    const response = await api.get('/api/tickets');
+    return response.data;
+  },
+
+  getById: async (id: string) => {
+    const response = await api.get(`/api/tickets/${id}`);
+    return response.data;
+  },
+
+  create: async (data: any) => {
+    const response = await api.post('/api/tickets', data);
+    return response.data;
+  },
+
+  updateStatus: async (id: string, status: string) => {
+    const response = await api.patch(`/api/tickets/${id}/status`, { status });
+    return response.data;
+  },
+
+  addNote: async (id: string, content: string, isInternal: boolean) => {
+    const response = await api.post(`/api/tickets/${id}/notes`, { content, isInternal });
+    return response.data;
+  },
+};
+
+export const usersApi = {
+  getAll: async () => {
+    const response = await api.get('/api/users');
+    return response.data;
+  },
+
+  create: async (data: any) => {
+    const response = await api.post('/api/users', data);
+    return response.data;
+  },
+};
+
+export default api;

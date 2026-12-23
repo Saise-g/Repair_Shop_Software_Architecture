@@ -1,0 +1,68 @@
+export interface User {
+  id: string;
+  username: string;
+  name: string;
+  surname: string;
+  role: 'ADMIN' | 'RECEPTIONIST' | 'TECHNICIAN';
+  barcode?: string;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  surname: string;
+  phone: string;
+  email?: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+}
+
+export type TicketStatus = 
+  | 'QUEUE'
+  | 'IN_PROGRESS'
+  | 'SUSPENDED'
+  | 'WAITING_PARTS'
+  | 'COMPLETED'
+  | 'WAITING_APPROVAL'
+  | 'DELIVERED';
+
+export interface Ticket {
+  id: string;
+  ticketNumber: string;
+  customerId: string;
+  categoryId: string;
+  deviceDescription: string;
+  issueDescription: string;
+  status: TicketStatus;
+  createdById: string;
+  assignedToId?: string;
+  createdAt: string;
+  updatedAt: string;
+  customer: Customer;
+  category: Category;
+  createdBy: User;
+  assignedTo?: User;
+}
+
+export interface TicketNote {
+  id: string;
+  ticketId: string;
+  authorId: string;
+  content: string;
+  isInternal: boolean;
+  createdAt: string;
+  author: User;
+}
+
+export interface LoginCredentials {
+  username: string;
+  password: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+}

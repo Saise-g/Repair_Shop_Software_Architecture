@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  passwordHash String
+  name         String
+  surname      String
+  role         UserRole
+  barcode      String?  @unique
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  createdTickets  Ticket[]          @relation("TicketCreator")
+  assignedTickets Ticket[]          @relation("TicketAssignee")
+  notes           TicketNote[]
+  statusChanges   TicketStatusChange[]
+  uploadedMedia   TicketMedia[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN
+  RECEPTIONIST
+  TECHNICIAN
+}
+
+model Customer {
+  id        String   @id @default(uuid())
+  name      String
+  surname   String
+  phone     String
+  email     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tickets Ticket[]
+
+  @@map("customers")
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tickets Ticket[]
+
+  @@map("categories")
+}
+
+model Ticket {
+  id                  String   @id @default(uuid())
+  ticketNumber        String   @unique
+  customerId          String
+  categoryId          String
+  deviceDescription   String
+  issueDescription    String
+  status              TicketStatus @default(QUEUE)
+  createdById         String
+  assignedToId        String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  customer      Customer           @relation(fields: [customerId], references: [id])
+  category      Category           @relation(fields: [categoryId], references: [id])
+  createdBy     User               @relation("TicketCreator", fields: [createdById], references: [id])
+  assignedTo    User?              @relation("TicketAssignee", fields: [assignedToId], references: [id])
+  notes         TicketNote[]
+  statusChanges TicketStatusChange[]
+  media         TicketMedia[]
+
+  @@map("tickets")
+}
+
+enum TicketStatus {
+  QUEUE
+  IN_PROGRESS
+  SUSPENDED
+  WAITING_PARTS
+  COMPLETED
+  WAITING_APPROVAL
+  DELIVERED
+}
+
+model TicketNote {
+  id          String   @id @default(uuid())
+  ticketId    String
+  authorId    String
+  content     String
+  isInternal  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  ticket  Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author  User         @relation(fields: [authorId], references: [id])
+  media   TicketMedia[]
+
+  @@map("ticket_notes")
+}
+
+model TicketMedia {
+  id          String   @id @default(uuid())
+  ticketId    String
+  noteId      String?
+  filename    String
+  originalName String
+  mimeType    String
+  size        Int
+  type        MediaType
+  uploadedById String
+  createdAt   DateTime @default(now())
+
+  ticket     Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  note       TicketNote? @relation(fields: [noteId], references: [id], onDelete: SetNull)
+  uploadedBy User   @relation(fields: [uploadedById], references: [id])
+
+  @@map("ticket_media")
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+model TicketStatusChange {
+  id         String       @id @default(uuid())
+  ticketId   String
+  oldStatus  TicketStatus
+  newStatus  TicketStatus
+  changedById String
+  changedAt  DateTime     @default(now())
+
+  ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  changedBy User   @relation(fields: [changedById], references: [id])
+
+  @@map("ticket_status_changes")
+}

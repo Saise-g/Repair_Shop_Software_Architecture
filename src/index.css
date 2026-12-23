@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* Stili per la stampa */
+@media print {
+  body {
+    font-size: 12pt;
+    color: #000;
+  }
+  
+  header, nav, button {
+    display: none !important;
+  }
+  
+  .no-print {
+    display: none !important;
+  }
+  
+  .print-only {
+    display: block !important;
+  }
+}
+
+.print-only {
+  display: none;
+}
