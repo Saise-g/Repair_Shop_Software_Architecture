@@ -74,6 +74,10 @@ export const customersApi = {
     return response.data;
   },
 
+  remove: async (id: string) => {
+    await api.delete(`/api/customers/${id}`);
+  },
+
   update: async (id: string, data: any) => {
     const response = await api.patch(`/api/customers/${id}`, data);
     return response.data;
@@ -111,6 +115,10 @@ export const ticketsApi = {
   updateStatus: async (id: string, status: string) => {
     const response = await api.patch(`/api/tickets/${id}/status`, { status });
     return response.data;
+  },
+
+  removeNote: async (ticketId: string, noteId: string) => {
+    await api.delete(`/api/tickets/${ticketId}/notes/${noteId}`);
   },
 
   addNote: async (id: string, content: string, isInternal: boolean) => {

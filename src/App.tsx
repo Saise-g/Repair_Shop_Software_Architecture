@@ -86,11 +86,12 @@ function Layout({ children }: { children: React.ReactNode }) {
             <button onClick={() => navigate('/')} className="flex items-center gap-3 shrink-0">
               {shop?.logoBase64 || shop?.logoUrl ? (
                 <img src={shop.logoBase64 || shop.logoUrl} alt={shop.name || ''} className="h-10 w-auto max-w-[160px] object-contain" />
-              ) : null}
-              <h1 className="text-lg font-bold text-gray-900 leading-tight text-left">
-                {shop?.name || 'Centro Riparazioni'}
-                {shop?.phone && <span className="block text-[11px] font-normal text-slate-500">{shop.phone}</span>}
-              </h1>
+              ) : (
+                <h1 className="text-lg font-bold text-gray-900 leading-tight text-left">
+                  {shop?.name || 'Centro Riparazioni'}
+                  {shop?.phone && <span className="block text-[11px] font-normal text-slate-500">{shop.phone}</span>}
+                </h1>
+              )}
             </button>
             <div className="flex-1 min-w-0 hidden md:block"><GlobalSearch /></div>
             <nav className="flex items-center gap-4 shrink-0">

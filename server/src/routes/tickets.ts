@@ -282,6 +282,22 @@ router.post('/:id/notes', authMiddleware, async (req: AuthRequest, res: Response
   }
 });
 
+// Elimina nota: solo l'autore o un admin
+router.delete('/:id/notes/:noteId', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const note = await prisma.ticketNote.findFirst({ where: { id: req.params.noteId, ticketId: req.params.id } });
+    if (!note) return res.status(404).json({ error: 'Nota non trovata' });
+    if (note.authorId !== req.userId && !req.userRoles?.includes('ADMIN')) {
+      return res.status(403).json({ error: "Solo l'autore o un admin può eliminare la nota" });
+    }
+    await prisma.ticketNote.delete({ where: { id: note.id } });
+    res.json({ message: 'Nota eliminata' });
+  } catch (error) {
+    console.error('Errore eliminazione nota:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
 // Assegna ticket a tecnico
 router.patch('/:id/assign', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {

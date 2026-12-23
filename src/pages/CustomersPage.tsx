@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { customersApi } from '../services/api';
+import { canDelete } from '../services/me';
 import { STATUS_LABEL, STATUS_COLOR } from '../constants/status';
 import type { TicketStatus } from '../types';
 
@@ -77,6 +78,13 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
     finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, [id]);
+  const remove = async () => {
+    const count = data.tickets?.length ?? 0;
+    const extra = count ? ` Verranno eliminati anche i suoi ${count} ticket, con note e allegati.` : '';
+    if (!window.confirm(`Eliminare definitivamente ${data.name} ${data.surname}?${extra}`)) return;
+    try { await customersApi.remove(id); onClose(); }
+    catch (e: any) { window.alert(e.response?.data?.error || 'Eliminazione non riuscita'); }
+  };
   const saveEdit = async () => {
     setSaving(true);
     try { const updated = await customersApi.update(id, { name: draft.name, surname: draft.surname, phone: draft.phone, email: draft.email || null }); setData((d: any) => ({ ...d, ...updated })); setEditing(false); }
@@ -101,7 +109,12 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
                   <div className="text-xs text-slate-400">Cliente dal {fmt(data.createdAt)}</div>
                 </div>
               </div>
-              <button onClick={() => setEditing(true)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Modifica</button>
+              <div className="flex gap-2">
+                <button onClick={() => setEditing(true)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Modifica</button>
+                {canDelete(data.createdById) && (
+                  <button onClick={remove} className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">Elimina</button>
+                )}
+              </div>
             </div>
             <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-lg bg-slate-50 px-3 py-2">

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ticketsApi } from '../services/api';
+import { canDelete } from '../services/me';
 import type { TicketNote } from '../types';
 
 const IconLock = ({ className = '' }: { className?: string }) => (
@@ -84,6 +85,15 @@ function NoteComposer({ tone, placeholder, buttonLabel, onSubmit }: {
   );
 }
 
+function DeleteNote({ onConfirm }: { onConfirm: () => Promise<void> }) {
+  const remove = async () => {
+    if (!window.confirm('Eliminare questa nota?')) return;
+    try { await onConfirm(); }
+    catch { window.alert('Eliminazione non riuscita'); }
+  };
+  return <button type="button" onClick={() => void remove()} className="text-xs font-semibold text-red-600 hover:text-red-700">Elimina</button>;
+}
+
 function EmptyState({ tone, children }: { tone: 'internal' | 'client'; children: string }) {
   return (
     <div className={`rounded-lg border border-dashed px-4 py-8 text-center text-sm ${
@@ -92,14 +102,18 @@ function EmptyState({ tone, children }: { tone: 'internal' | 'client'; children:
   );
 }
 
-export default function NotesPanel({ ticketId, notes, onNoteAdded }: {
-  ticketId: string; notes: TicketNote[]; onNoteAdded: (note: TicketNote) => void;
+export default function NotesPanel({ ticketId, notes, onNoteAdded, onNoteDeleted }: {
+  ticketId: string; notes: TicketNote[]; onNoteAdded: (note: TicketNote) => void; onNoteDeleted: (id: string) => void;
 }) {
   const internal = notes.filter((n) => n.isInternal);
   const client = notes.filter((n) => !n.isInternal);
   const add = (isInternal: boolean) => async (content: string) => {
     const created = await ticketsApi.addNote(ticketId, content, isInternal);
     onNoteAdded(created);
+  };
+  const remove = (id: string) => async () => {
+    await ticketsApi.removeNote(ticketId, id);
+    onNoteDeleted(id);
   };
   return (
     <div className="space-y-6">
@@ -131,6 +145,7 @@ export default function NotesPanel({ ticketId, notes, onNoteAdded }: {
                       </span>
                     ))}
                     <span className="ml-auto text-xs text-amber-700/90">{formatWhen(note.createdAt)}</span>
+                    {canDelete(note.authorId) && <DeleteNote onConfirm={remove(note.id)} />}
                   </div>
                   <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">{note.content}</p>
                 </article>
@@ -160,6 +175,7 @@ export default function NotesPanel({ ticketId, notes, onNoteAdded }: {
                   <span className="text-sm font-semibold text-blue-950">{note.author?.name} {note.author?.surname}</span>
                   <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-blue-700 ring-1 ring-blue-200">visibile al cliente</span>
                   <span className="ml-auto text-xs text-blue-700/90">{formatWhen(note.createdAt)}</span>
+                    {canDelete(note.authorId) && <DeleteNote onConfirm={remove(note.id)} />}
                 </div>
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">{note.content}</p>
               </article>

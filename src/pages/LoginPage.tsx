@@ -4,7 +4,7 @@ import { authApi } from '../services/api';
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<'credentials' | 'barcode'>('credentials');
+  const [mode, setMode] = useState<'credentials' | 'barcode'>('barcode');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [barcode, setBarcode] = useState('');

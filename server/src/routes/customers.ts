@@ -1,13 +1,15 @@
 import { prisma } from '../prisma.js';
 import { Router, Response } from 'express';
 import { z } from 'zod';
+import fs from 'fs';
+import path from 'path';
 import { AuthRequest, authMiddleware } from '../middleware/auth.js';
 
 const router = Router();
 
 const customerSelect = {
   id: true, name: true, surname: true, phone: true, email: true,
-  createdAt: true, updatedAt: true,
+  createdAt: true, updatedAt: true, createdById: true,
   _count: { select: { tickets: true } },
 };
 
@@ -70,7 +72,7 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Dati non validi' });
   try {
-    const created = await prisma.customer.create({ data: { ...parsed.data, email: parsed.data.email || null }, select: customerSelect });
+    const created = await prisma.customer.create({ data: { ...parsed.data, email: parsed.data.email || null, createdById: req.userId }, select: customerSelect });
     res.status(201).json(serialize(created));
   } catch (e) { console.error('Errore creazione cliente:', e); res.status(500).json({ error: 'Creazione non riuscita' }); }
 });
@@ -86,6 +88,33 @@ router.patch('/:id', authMiddleware, async (req: AuthRequest, res: Response) => 
     const updated = await prisma.customer.update({ where: { id: req.params.id }, data, select: customerSelect });
     res.json(serialize(updated));
   } catch (e) { console.error('Errore aggiornamento cliente:', e); res.status(500).json({ error: 'Aggiornamento non riuscito' }); }
+});
+
+// Elimina cliente: l'admin sempre (ticket compresi), chi lo ha creato solo se non ha ticket
+router.delete('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const customer = await prisma.customer.findUnique({
+      where: { id: req.params.id },
+      include: { tickets: { select: { media: { select: { filename: true } } } } },
+    });
+    if (!customer) return res.status(404).json({ error: 'Cliente non trovato' });
+    const isAdmin = req.userRoles?.includes('ADMIN') ?? false;
+    if (!isAdmin && customer.createdById !== req.userId) {
+      return res.status(403).json({ error: "Solo chi ha creato il cliente o un admin può eliminarlo" });
+    }
+    if (!isAdmin && customer.tickets.length > 0) {
+      return res.status(403).json({ error: 'Il cliente ha dei ticket: può eliminarlo solo un admin' });
+    }
+    await prisma.$transaction([
+      prisma.ticket.deleteMany({ where: { customerId: customer.id } }),
+      prisma.customer.delete({ where: { id: customer.id } }),
+    ]);
+    // Rimuove gli allegati dal disco
+    for (const media of customer.tickets.flatMap((t) => t.media)) {
+      fs.rmSync(path.join(process.cwd(), 'uploads', media.filename), { force: true });
+    }
+    res.json({ message: 'Cliente eliminato' });
+  } catch (e) { console.error('Errore eliminazione cliente:', e); res.status(500).json({ error: 'Eliminazione non riuscita' }); }
 });
 
 export default router;

@@ -143,7 +143,7 @@ export default function LabPage() {
             </div>
           </div>
 
-          <NotesPanel ticketId={ticket.id} notes={notes} onNoteAdded={handleNoteAdded} />        </div>
+          <NotesPanel ticketId={ticket.id} notes={notes} onNoteAdded={handleNoteAdded} onNoteDeleted={(noteId) => setNotes((prev) => prev.filter((n) => n.id !== noteId))} />        </div>
 
         {/* Colonna Destra: Stato */}
         <div className="space-y-6">
