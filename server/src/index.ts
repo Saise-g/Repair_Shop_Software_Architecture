@@ -6,6 +6,8 @@ import customerRoutes from './routes/customers.js';
 import categoryRoutes from './routes/categories.js';
 import ticketRoutes from './routes/tickets.js';
 import userRoutes from './routes/users.js';
+import mediaRoutes from './routes/media.js';
+import { startCleanupJob } from './jobs/cleanup.js';
 
 const app = express();
 const prisma = new PrismaClient();
@@ -17,6 +19,9 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json());
+
+// Servire file statici (media caricati)
+app.use('/uploads', express.static('uploads'));
 
 // Health check
 app.get('/health', (req, res) => {
@@ -39,6 +44,7 @@ app.use('/api/customers', customerRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/tickets', ticketRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/media', mediaRoutes);
 
 // Root
 app.get('/api', (req, res) => {
@@ -50,6 +56,7 @@ app.get('/api', (req, res) => {
       categories: '/api/categories',
       tickets: '/api/tickets',
       users: '/api/users',
+      media: '/api/media',
     }
   });
 });
@@ -58,6 +65,9 @@ app.get('/api', (req, res) => {
 app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
   console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
+  
+  // Avvia il job di pulizia automatica
+  startCleanupJob();
 });
 
 // Graceful shutdown

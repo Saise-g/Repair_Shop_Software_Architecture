@@ -71,6 +71,50 @@ router.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
   }
 });
 
+// Storico riparazioni di un cliente (tutti i ticket)
+router.get('/:id/history', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const customer = await prisma.customer.findUnique({
+      where: { id: req.params.id },
+      include: {
+        tickets: {
+          include: {
+            category: true,
+            createdBy: {
+              select: { id: true, name: true, surname: true },
+            },
+            assignedTo: {
+              select: { id: true, name: true, surname: true },
+            },
+            notes: {
+              where: { isInternal: false },
+              include: {
+                author: {
+                  select: { id: true, name: true, surname: true },
+                },
+              },
+              orderBy: { createdAt: 'asc' },
+            },
+            media: {
+              orderBy: { createdAt: 'desc' },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+
+    if (!customer) {
+      return res.status(404).json({ error: 'Cliente non trovato' });
+    }
+
+    res.json(customer.tickets);
+  } catch (error) {
+    console.error('Errore storico cliente:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
 // Crea nuovo cliente
 router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {

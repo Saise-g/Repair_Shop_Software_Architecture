@@ -23,6 +23,7 @@ model User {
   assignedTickets Ticket[]          @relation("TicketAssignee")
   notes           TicketNote[]
   statusChanges   TicketStatusChange[]
+  uploadedMedia   TicketMedia[]
 
   @@map("users")
 }
@@ -78,6 +79,7 @@ model Ticket {
   assignedTo    User?              @relation("TicketAssignee", fields: [assignedToId], references: [id])
   notes         TicketNote[]
   statusChanges TicketStatusChange[]
+  media         TicketMedia[]
 
   @@map("tickets")
 }
@@ -101,10 +103,35 @@ model TicketNote {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  author User   @relation(fields: [authorId], references: [id])
+  ticket  Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author  User         @relation(fields: [authorId], references: [id])
+  media   TicketMedia[]
 
   @@map("ticket_notes")
+}
+
+model TicketMedia {
+  id          String   @id @default(uuid())
+  ticketId    String
+  noteId      String?
+  filename    String
+  originalName String
+  mimeType    String
+  size        Int
+  type        MediaType
+  uploadedById String
+  createdAt   DateTime @default(now())
+
+  ticket     Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  note       TicketNote? @relation(fields: [noteId], references: [id], onDelete: SetNull)
+  uploadedBy User   @relation(fields: [uploadedById], references: [id])
+
+  @@map("ticket_media")
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
 }
 
 model TicketStatusChange {
