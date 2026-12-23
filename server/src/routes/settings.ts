@@ -68,6 +68,14 @@ router.patch('/', authMiddleware, requireAdmin, async (req: AuthRequest, res: Re
       data.logoBase64 = b;
     }
   }
+  if (body.priceList !== undefined) {
+    const list = body.priceList;
+    const valid = Array.isArray(list) && list.length <= 200 && list.every((p: any) =>
+      typeof p?.id === 'string' && typeof p.name === 'string' && p.name.trim().length > 0 && p.name.length <= 120 &&
+      Number.isInteger(p.cents) && p.cents >= 0 && p.cents <= 10_000_000);
+    if (!valid) return res.status(400).json({ error: 'Prezziario: ogni voce deve avere un nome e un prezzo valido' });
+    data.priceList = list.map((p: any) => ({ id: p.id, name: p.name.trim(), cents: p.cents }));
+  }
   try {
     await prisma.shopSettings.upsert({ where: { id: 1 }, update: data, create: { id: 1, ...data } });
     res.json(await getShopSettings());

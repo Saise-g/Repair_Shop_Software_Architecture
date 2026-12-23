@@ -127,11 +127,24 @@ router.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
 // Crea nuovo ticket
 router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const { customerId, categoryId, deviceDescription, issueDescription } = req.body;
+    const { customerId, categoryId, deviceDescription, issueDescription, quoteCents, quoteItemIds, diagnosisCents } = req.body;
 
     if (!customerId || !categoryId || !deviceDescription || !issueDescription) {
       return res.status(400).json({ error: 'Tutti i campi sono obbligatori' });
     }
+
+    if (!Number.isInteger(quoteCents) || quoteCents < 0 || quoteCents > 10_000_000) {
+      return res.status(400).json({ error: 'Preventivo iniziale non valido' });
+    }
+    if (diagnosisCents != null && (!Number.isInteger(diagnosisCents) || diagnosisCents < 0 || diagnosisCents > 10_000_000)) {
+      return res.status(400).json({ error: 'Costo di diagnosi non valido' });
+    }
+    // Copia le voci scelte: modifiche successive al prezziario non toccano il ticket
+    const settings = await prisma.shopSettings.findUnique({ where: { id: 1 } });
+    const priceList = (settings?.priceList ?? []) as { id: string; name: string; cents: number }[];
+    const quoteItems = priceList
+      .filter((p) => Array.isArray(quoteItemIds) && quoteItemIds.includes(p.id))
+      .map(({ name, cents }) => ({ name, cents }));
 
     // Se due check-in avvengono insieme il numero può coincidere: riprova
     const createTicket = async (attempt = 1) => {
@@ -144,6 +157,9 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
             categoryId,
             deviceDescription,
             issueDescription,
+            quoteCents,
+            quoteItems,
+            diagnosisCents: diagnosisCents || null,
             createdById: req.userId!,
             status: 'QUEUE',
           },
@@ -189,7 +205,7 @@ router.patch('/:id/status', authMiddleware, async (req: AuthRequest, res: Respon
 
     const validStatuses: TicketStatus[] = [
       'QUEUE', 'IN_PROGRESS', 'SUSPENDED', 'WAITING_PARTS',
-      'COMPLETED', 'WAITING_APPROVAL', 'DELIVERED',
+      'COMPLETED', 'WAITING_APPROVAL', 'DELIVERED', 'CANCELLED',
     ];
 
     if (!validStatuses.includes(status)) {

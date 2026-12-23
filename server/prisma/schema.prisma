@@ -68,6 +68,9 @@ model Ticket {
   deviceDescription   String
   issueDescription    String
   status              TicketStatus @default(QUEUE)
+  quoteCents          Int?
+  diagnosisCents      Int?
+  quoteItems          Json?
   createdById         String
   assignedToId        String?
   createdAt           DateTime @default(now())
@@ -94,6 +97,7 @@ enum TicketStatus {
   COMPLETED
   WAITING_APPROVAL
   DELIVERED
+  CANCELLED
 }
 
 model TicketNote {
@@ -164,5 +168,6 @@ model ShopSettings {
   custodyDays  Int      @default(90)
   logoUrl      String?
   logoBase64   String?  @db.Text
+  priceList    Json     @default("[]")
   updatedAt    DateTime @updatedAt
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { settingsApi } from '../services/api';
 import type { Ticket, TicketNote } from '../types';
+import { euro } from '../constants/money';
 import { STATUS_LABEL } from '../constants/status';
 
 type Shop = {
@@ -74,6 +75,14 @@ export default function PrintDocument({ ticket, notes, mode }: { ticket: Ticket;
         <Row label="Stato attuale" value={STATUS_LABEL[ticket.status] || ticket.status} />
       </tbody></table>
 
+      {ticket.quoteCents != null && (
+        <div className="mt-2">
+          {(ticket.quoteItems ?? []).map((i) => <div key={i.name}>{i.name}: {euro(i.cents)}</div>)}
+          <div className="font-bold">Preventivo iniziale: {euro(ticket.quoteCents)}</div>
+          {!!ticket.diagnosisCents && <div className="font-bold">Costo di diagnosi: {euro(ticket.diagnosisCents)}</div>}
+        </div>
+      )}
+
       {isCheckout ? (
         <>
           <Title n={3}>Lavorazioni e comunicazioni al cliente</Title>
@@ -99,7 +108,11 @@ export default function PrintDocument({ ticket, notes, mode }: { ticket: Ticket;
           <ol className="ml-4 list-decimal space-y-0.5">
             <li>Il cliente dichiara di essere il legittimo proprietario del dispositivo o di essere delegato alla sua consegna, e che i dati indicati sono veritieri.</li>
             <li>L'accettazione non garantisce la riparabilita del dispositivo: la fattibilita sara valutata dal tecnico.</li>
-            <li>Ogni intervento a pagamento sara eseguito solo dopo approvazione del preventivo comunicato al cliente.</li>
+            {!!ticket.diagnosisCents && (
+              <li><strong>Il cliente accetta di pagare il costo di diagnosi di {euro(ticket.diagnosisCents)}, anche se non autorizza la riparazione o il dispositivo risulta non riparabile.</strong></li>
+            )}
+            {ticket.quoteCents != null && <li>Il preventivo iniziale e indicativo e potrebbe variare in seguito.</li>}
+            <li>Ogni intervento a pagamento ulteriore rispetto al preventivo iniziale sara eseguito solo dopo approvazione del nuovo preventivo comunicato al cliente.</li>
             <li><strong>Il cliente e informato che il centro non risponde della perdita di dati: e sua responsabilita effettuare una copia di backup prima della consegna.</strong></li>
             <li>Il cliente autorizza l'accesso ai dati del dispositivo nei soli limiti necessari alla diagnosi e alla riparazione.</li>
             <li>Il dispositivo non ritirato entro {SHOP.custodyDays} giorni dalla comunicazione di fine lavorazione potra essere soggetto a spese di custodia.</li>
@@ -115,6 +128,12 @@ export default function PrintDocument({ ticket, notes, mode }: { ticket: Ticket;
             e puo proporre reclamo al Garante per la protezione dei dati personali.
             Il conferimento dei dati e necessario per erogare il servizio; il rifiuto comporta l'impossibilita di procedere.
           </p>
+          {!!ticket.diagnosisCents && (
+            <div className="avoid-break mt-4">
+              <p>Approvo specificamente la clausola sul pagamento del costo di diagnosi (artt. 1341 e 1342 c.c.).</p>
+              <div className="mt-8 w-64 border-t border-black pt-1 text-[9pt]">Firma del cliente</div>
+            </div>
+          )}
           <div className="mt-2 space-y-1">
             <div><CheckBox />Ho letto le condizioni di accettazione e l'informativa privacy <span className="text-[9pt]">(necessario)</span></div>
             <div><CheckBox />Acconsento a essere contattato per comunicazioni commerciali <span className="text-[9pt]">(facoltativo)</span></div>

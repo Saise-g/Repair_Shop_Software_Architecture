@@ -5,6 +5,7 @@ import type { Ticket, TicketNote, TicketStatus } from '../types';
 import { createPortal } from 'react-dom';
 import PrintDocument from '../components/PrintDocument';
 import NotesPanel from '../components/NotesPanel';
+import { euro } from '../constants/money';
 import { STATUS_LABEL, STATUS_COLOR, STATUSES } from '../constants/status';
 
 export default function LabPage() {
@@ -127,6 +128,18 @@ export default function LabPage() {
                 <span className="text-sm text-gray-500">Problema:</span>
                 <p className="mt-1 text-gray-900">{ticket.issueDescription}</p>
               </div>
+              {!!ticket.diagnosisCents && (
+                <div>
+                  <span className="text-sm text-gray-500">Costo di diagnosi:</span>
+                  <span className="ml-2 font-medium">{euro(ticket.diagnosisCents)}</span>
+                </div>
+              )}
+              {ticket.quoteCents != null && (
+                <div>
+                  <span className="text-sm text-gray-500">Preventivo iniziale:</span>
+                  <span className="ml-2 font-medium">{euro(ticket.quoteCents)}</span>
+                </div>
+              )}
             </div>
           </div>
 

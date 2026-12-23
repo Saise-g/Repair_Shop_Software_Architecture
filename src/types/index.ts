@@ -33,7 +33,8 @@ export type TicketStatus =
   | 'WAITING_PARTS'
   | 'COMPLETED'
   | 'WAITING_APPROVAL'
-  | 'DELIVERED';
+  | 'DELIVERED'
+  | 'CANCELLED';
 
 export interface Ticket {
   id: string;
@@ -51,6 +52,9 @@ export interface Ticket {
   category: Category;
   createdBy: User;
   assignedTo?: User;
+  quoteCents?: number | null;
+  diagnosisCents?: number | null;
+  quoteItems?: { name: string; cents: number }[] | null;
   statusChanges?: { id: string; newStatus: TicketStatus; changedAt: string; station?: string | null }[];
 }
 
@@ -72,4 +76,10 @@ export interface LoginCredentials {
 export interface AuthResponse {
   token: string;
   user: User;
+}
+
+export interface PriceItem {
+  id: string;
+  name: string;
+  cents: number;
 }

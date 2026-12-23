@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { customersApi, categoriesApi, ticketsApi } from '../services/api';
-import type { Customer, Category } from '../types';
+import { customersApi, categoriesApi, ticketsApi, settingsApi } from '../services/api';
+import { euro } from '../constants/money';
+import type { Customer, Category, PriceItem } from '../types';
 
 export default function CheckinPage() {
   const navigate = useNavigate();
@@ -23,7 +24,24 @@ export default function CheckinPage() {
   const [deviceDescription, setDeviceDescription] = useState('');
   const [issueDescription, setIssueDescription] = useState('');
 
+  // Preventivo iniziale
+  const [priceList, setPriceList] = useState<PriceItem[]>([]);
+  const [selectedItems, setSelectedItems] = useState<string[]>([]);
+  const [quote, setQuote] = useState('');
+  const quoteCents = Math.round(Number(quote) * 100);
+  const [diagnosis, setDiagnosis] = useState('');
+  const diagnosisCents = Math.round(Number(diagnosis) * 100);
+  const quoteValid = quote !== '' && quoteCents >= 0 && diagnosisCents >= 0;
+
+  // Selezionando le voci il totale si aggiorna; resta modificabile a mano
+  const toggleItem = (id: string) => {
+    const next = selectedItems.includes(id) ? selectedItems.filter((x) => x !== id) : [...selectedItems, id];
+    setSelectedItems(next);
+    setQuote((priceList.filter((p) => next.includes(p.id)).reduce((sum, p) => sum + p.cents, 0) / 100).toFixed(2));
+  };
+
   useEffect(() => {
+    settingsApi.get().then((s) => setPriceList(s.priceList ?? [])).catch(() => {});
     loadData();
   }, []);
 
@@ -71,7 +89,7 @@ export default function CheckinPage() {
   };
 
   const handleSubmitTicket = async () => {
-    if (!selectedCustomer || !selectedCategory || !deviceDescription || !issueDescription) {
+    if (!selectedCustomer || !selectedCategory || !deviceDescription || !issueDescription || !quoteValid) {
       alert('Compila tutti i campi obbligatori');
       return;
     }
@@ -83,6 +101,9 @@ export default function CheckinPage() {
         categoryId: selectedCategory,
         deviceDescription,
         issueDescription,
+        quoteCents,
+        diagnosisCents: diagnosisCents || null,
+        quoteItemIds: selectedItems,
       });
       
       alert(`Ticket creato con successo!\nNumero: ${ticket.ticketNumber}`);
@@ -293,6 +314,31 @@ export default function CheckinPage() {
                 required
               />
             </div>
+            <fieldset>
+              <legend className="block text-sm font-medium text-gray-700 mb-1">Prezziario</legend>
+              {priceList.length === 0 && <p className="text-sm text-gray-500">Nessuna voce: l'amministratore può aggiungerle in Impostazioni.</p>}
+              {priceList.map((p) => (
+                <label key={p.id} className="flex items-center gap-2 py-1 text-sm">
+                  <input type="checkbox" checked={selectedItems.includes(p.id)} onChange={() => toggleItem(p.id)} />
+                  <span className="flex-1">{p.name}</span>
+                  <span className="tabular-nums">{euro(p.cents)}</span>
+                </label>
+              ))}
+            </fieldset>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Preventivo iniziale (EUR) *</label>
+              <input type="number" min={0} step="0.01" value={quote} onChange={(e) => setQuote(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <p className="mt-1 text-xs text-gray-500">Importo indicativo: può variare.</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Costo di diagnosi (EUR, facoltativo)</label>
+              <input type="number" min={0} step="0.01" value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <p className="mt-1 text-xs text-gray-500">Se inserito, il cliente si impegna a pagarlo anche se non procede con la riparazione.</p>
+            </div>
           </div>
 
           <div className="flex gap-3 mt-6">
@@ -304,7 +350,7 @@ export default function CheckinPage() {
             </button>
             <button
               onClick={handleSubmitTicket}
-              disabled={loading || !selectedCategory || !deviceDescription || !issueDescription}
+              disabled={loading || !selectedCategory || !deviceDescription || !issueDescription || !quoteValid}
               className="flex-1 py-2 px-4 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {loading ? 'Creazione...' : 'Crea Ticket'}

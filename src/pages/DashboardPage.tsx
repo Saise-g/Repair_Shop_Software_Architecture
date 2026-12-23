@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ticketsApi } from '../services/api';
 import type { Ticket } from '../types';
-import { STATUS_LABEL, STATUS_COLOR } from '../constants/status';
+import { STATUS_LABEL, STATUS_COLOR, STATUSES } from '../constants/status';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sortBy, setSortBy] = useState<'date' | 'status'>('date');
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
   useEffect(() => {
@@ -25,9 +26,13 @@ export default function DashboardPage() {
     }
   };
 
-  const activeTickets = tickets.filter(t => t.status !== 'DELIVERED');
+  const activeTickets = tickets.filter(t => t.status !== 'DELIVERED' && t.status !== 'CANCELLED');
   const inProgressTickets = tickets.filter(t => t.status === 'IN_PROGRESS');
   const completedTickets = tickets.filter(t => t.status === 'COMPLETED' || t.status === 'WAITING_APPROVAL');
+
+  // I 20 più recenti (l'API li restituisce già per data); per stato, a parità resta l'ordine per data
+  const recent = tickets.slice(0, 20);
+  if (sortBy === 'status') recent.sort((a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status));
 
   if (loading) {
     return (
@@ -72,8 +77,15 @@ export default function DashboardPage() {
 
       {/* Lista Ticket Recenti */}
       <div className="bg-white rounded-lg shadow">
-        <div className="px-6 py-4 border-b border-gray-200">
+        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between gap-4">
           <h2 className="text-xl font-semibold text-gray-900">Ticket Recenti</h2>
+          <label className="text-sm text-gray-600">
+            Ordina per{' '}
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'date' | 'status')} className="rounded-md border border-gray-300 px-2 py-1">
+              <option value="date">Data di apertura</option>
+              <option value="status">Stato</option>
+            </select>
+          </label>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -97,7 +109,7 @@ export default function DashboardPage() {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {tickets.slice(0, 20).map((ticket) => (
+              {recent.map((ticket) => (
                 <tr
                   key={ticket.id}
                   className="hover:bg-gray-50 cursor-pointer"

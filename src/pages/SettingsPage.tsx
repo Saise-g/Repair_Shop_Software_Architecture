@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { settingsApi } from '../services/api';
+import type { PriceItem } from '../types';
 
 type Settings = {
   id: number; name: string; address: string; phone: string; email: string;
-  vat: string; custodyDays: number; logoUrl: string | null; logoBase64: string | null; updatedAt: string;
+  vat: string; custodyDays: number; logoUrl: string | null; logoBase64: string | null; updatedAt: string; priceList: PriceItem[];
 };
 
 function LogoPreview({ settings }: { settings: Settings }) {
@@ -55,7 +56,7 @@ export default function SettingsPage() {
   const save = async () => {
     setSaving(true); setError(''); setOk('');
     try {
-      const payload: Record<string, unknown> = { name: draft.name, address: draft.address, phone: draft.phone, email: draft.email ?? '', vat: draft.vat, custodyDays: draft.custodyDays };
+      const payload: Record<string, unknown> = { name: draft.name, address: draft.address, phone: draft.phone, email: draft.email ?? '', vat: draft.vat, custodyDays: draft.custodyDays, priceList: draft.priceList };
       if (logoMode === 'upload') { payload.logoBase64 = draft.logoBase64; payload.logoUrl = null; }
       else if (logoMode === 'url') { payload.logoUrl = draft.logoUrl; payload.logoBase64 = null; }
       else { payload.logoUrl = null; payload.logoBase64 = null; }
@@ -103,6 +104,21 @@ export default function SettingsPage() {
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">Giorni di custodia dispositivi</label>
             <input type="number" min={1} max={3650} value={draft.custodyDays} onChange={(e) => update('custodyDays', Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-200" />
           </div>
+        </div>
+        <div className="border-t border-slate-200 pt-6">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Prezziario</div>
+          {draft.priceList.map((p) => {
+            const change = (patch: Partial<PriceItem>) => update('priceList', draft.priceList.map((x) => x.id === p.id ? { ...x, ...patch } : x));
+            return (
+              <div key={p.id} className="mt-2 flex gap-2">
+                <input value={p.name} onChange={(e) => change({ name: e.target.value })} placeholder="Voce" className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                <input type="number" min={0} step="0.01" defaultValue={p.cents / 100} onChange={(e) => change({ cents: Math.round(Number(e.target.value) * 100) })} aria-label="Prezzo in euro" className="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                <button type="button" onClick={() => update('priceList', draft.priceList.filter((x) => x.id !== p.id))} className="text-xs font-bold text-rose-600">Rimuovi</button>
+              </div>
+            );
+          })}
+          {/* crypto.randomUUID non è disponibile su http://<IP> */}
+          <button type="button" onClick={() => update('priceList', [...draft.priceList, { id: `${Date.now()}-${Math.random()}`, name: '', cents: 0 }])} className="mt-3 block text-sm font-bold text-cyan-700">+ Aggiungi voce</button>
         </div>
         <div className="border-t border-slate-200 pt-6">
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">Logo</label>
