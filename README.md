@@ -65,6 +65,31 @@ npm run dev
 
 **5. Apri** http://localhost:3000.
 
+## Accesso da un altro computer della rete
+
+La configurazione iniziale funziona solo con `localhost`. Se apri il sito tramite l'IP della macchina che lo ospita (es. `http://192.168.1.50:3000`) compare «Credenziali non valide», anche se sono corrette.
+
+In `docker-compose.yml`, usa l'IP della tua macchina al posto di `192.168.1.50`:
+
+```yaml
+  backend:
+    environment:
+      # aggiungi questa riga alle variabili già presenti
+      FRONTEND_URL: http://192.168.1.50:3000
+
+  frontend:
+    # aggiungi questo blocco
+    environment:
+      VITE_API_URL: http://192.168.1.50:4000
+```
+
+Poi applica le modifiche con `docker compose up -d` e ricarica la pagina con Ctrl+F5.
+
+- Da questo momento usa sempre l'indirizzo con l'IP, anche sulla macchina stessa.
+- Prenota l'IP nel router, così non cambia.
+- Cambia `JWT_SECRET` e le password di prova: il sito è accessibile a tutta la rete.
+- Puoi togliere il blocco `ports` di `postgres`, per non esporre il database.
+
 ## Utenti di prova
 
 | Ruolo | Username | Password | Barcode |
