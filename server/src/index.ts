@@ -1,6 +1,6 @@
+import { prisma } from './prisma.js';
 import express from 'express';
 import cors from 'cors';
-import { PrismaClient } from '@prisma/client';
 import authRoutes from './routes/auth.js';
 import customerRoutes from './routes/customers.js';
 import categoryRoutes from './routes/categories.js';
@@ -11,7 +11,6 @@ import mediaRoutes from './routes/media.js';
 import { startCleanupJob } from './jobs/cleanup.js';
 
 const app = express();
-const prisma = new PrismaClient();
 const PORT = process.env.PORT || 4000;
 
 // Middleware

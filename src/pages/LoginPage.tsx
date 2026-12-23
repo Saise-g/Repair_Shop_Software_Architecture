@@ -147,13 +147,6 @@ export default function LoginPage() {
             </button>
           </form>
         )}
-
-        <div className="mt-6 text-center text-sm text-gray-500">
-          <p>Credenziali di test:</p>
-          <p className="mt-2">Admin: admin / admin123</p>
-          <p>Receptionist: receptionist / reception123</p>
-          <p>Technician: technician / tech123</p>
-        </div>
       </div>
     </div>
   );

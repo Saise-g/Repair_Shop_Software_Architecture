@@ -1,9 +1,9 @@
+import { prisma } from '../prisma.js';
 import { Router, Response } from 'express';
-import { PrismaClient, TicketStatus, Prisma } from '@prisma/client';
+import { TicketStatus, Prisma } from '@prisma/client';
 import { AuthRequest, authMiddleware } from '../middleware/auth.js';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // Genera numero ticket progressivo (AAAAMMGG-001)
 async function generateTicketNumber(): Promise<string> {
@@ -206,6 +206,7 @@ router.patch('/:id/status', authMiddleware, async (req: AuthRequest, res: Respon
     }
 
     const oldStatus = currentTicket.status;
+    if (oldStatus === status) return res.json(currentTicket);
 
     // Aggiorna ticket
     const ticket = await prisma.ticket.update({

@@ -1,9 +1,8 @@
+import { prisma } from '../prisma.js';
 import { Router, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { AuthRequest, authMiddleware, requireAdmin } from '../middleware/auth.js';
 
 const router = Router();
-const prisma = new PrismaClient();
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const MAX_LOGO_BASE64 = Math.ceil(MAX_LOGO_BYTES * 4 / 3) + 512;
 

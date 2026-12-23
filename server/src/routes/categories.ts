@@ -1,9 +1,8 @@
+import { prisma } from '../prisma.js';
 import { Router, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { AuthRequest, authMiddleware, requireAdmin } from '../middleware/auth.js';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // Lista tutte le categorie
 router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {

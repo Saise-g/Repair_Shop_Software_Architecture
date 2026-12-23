@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { STATUS_LABEL } from '../constants/status';
+import type { TicketStatus } from '../types';
 
 type Hit = { kind: 'ticket' | 'customer'; id: string; title: string; subtitle: string; href: string };
-const STATUS_LABEL: Record<string, string> = {
-  QUEUE: 'in coda', IN_PROGRESS: 'in lavorazione', SUSPENDED: 'sospeso',
-  WAITING_PARTS: 'attesa pezzi', COMPLETED: 'completato',
-  WAITING_APPROVAL: 'attesa approvazione', DELIVERED: 'consegnato',
-};
 
 export default function GlobalSearch() {
   const navigate = useNavigate();
@@ -34,6 +31,7 @@ export default function GlobalSearch() {
   useEffect(() => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
     const q = query.trim();
+    let stale = false;
     if (q.length < 2) { setResults([]); return; }
     timerRef.current = window.setTimeout(async () => {
       setLoading(true);
@@ -42,9 +40,10 @@ export default function GlobalSearch() {
           api.get('/api/tickets', { params: { q } }).then((r) => r.data).catch(() => []),
           api.get('/api/customers/search', { params: { q } }).then((r) => r.data).catch(() => []),
         ]);
+        if (stale) return;
         const t: Hit[] = (tickets as any[]).slice(0, 6).map((tk) => ({
           kind: 'ticket', id: tk.id, title: `Ticket ${tk.ticketNumber}`,
-          subtitle: `${tk.category?.name ?? '—'} · ${tk.deviceDescription?.slice(0, 60) ?? ''} · ${STATUS_LABEL[tk.status] ?? tk.status}`,
+          subtitle: `${tk.category?.name ?? '—'} · ${tk.deviceDescription?.slice(0, 60) ?? ''} · ${STATUS_LABEL[tk.status as TicketStatus]?.toLowerCase() ?? tk.status}`,
           href: `/lab/${tk.id}`,
         }));
         const c: Hit[] = (customers as any[]).slice(0, 6).map((cs) => ({
@@ -56,6 +55,7 @@ export default function GlobalSearch() {
         setActive(0);
       } finally { setLoading(false); }
     }, 220);
+    return () => { stale = true; };
   }, [query]);
 
   const go = (h: Hit) => { setOpen(false); setQuery(''); navigate(h.href); };

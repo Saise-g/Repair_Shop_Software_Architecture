@@ -1,10 +1,9 @@
+import { prisma } from '../prisma.js';
 import { Router, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { AuthRequest, authMiddleware } from '../middleware/auth.js';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 const customerSelect = {
   id: true, name: true, surname: true, phone: true, email: true,

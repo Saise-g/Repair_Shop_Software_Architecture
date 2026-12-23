@@ -1,10 +1,9 @@
+import { prisma } from '../prisma.js';
 import { Router, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { generateToken, AuthRequest, authMiddleware } from '../middleware/auth.js';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 function publicUser(user: any) {
   return {

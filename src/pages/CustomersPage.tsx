@@ -1,18 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { customersApi } from '../services/api';
+import { STATUS_LABEL, STATUS_COLOR } from '../constants/status';
+import type { TicketStatus } from '../types';
 
-const STATUS_LABEL: Record<string, string> = {
-  QUEUE: 'In coda', IN_PROGRESS: 'In lavorazione', SUSPENDED: 'Sospeso',
-  WAITING_PARTS: 'Attesa pezzi', COMPLETED: 'Completato',
-  WAITING_APPROVAL: 'Attesa approvazione', DELIVERED: 'Consegnato',
-};
-const STATUS_COLOR: Record<string, string> = {
-  QUEUE: 'bg-gray-100 text-gray-700', IN_PROGRESS: 'bg-blue-100 text-blue-800',
-  SUSPENDED: 'bg-amber-100 text-amber-800', WAITING_PARTS: 'bg-orange-100 text-orange-800',
-  COMPLETED: 'bg-emerald-100 text-emerald-800', WAITING_APPROVAL: 'bg-purple-100 text-purple-800',
-  DELIVERED: 'bg-slate-200 text-slate-800',
-};
 
 function fmt(iso: string) { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('it-IT'); }
 
@@ -20,15 +11,18 @@ function List({ onOpen, selectedId }: { onOpen: (id: string) => void; selectedId
   const [customers, setCustomers] = useState<any[]>([]);
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(true);
-  const load = async (query: string) => {
-    setLoading(true);
-    try {
-      if (query.trim().length >= 2) setCustomers(await customersApi.search(query));
-      else setCustomers(await customersApi.getAll());
-    } finally { setLoading(false); }
-  };
-  useEffect(() => { void load(''); }, []);
-  useEffect(() => { const t = window.setTimeout(() => void load(q), 220); return () => window.clearTimeout(t); }, [q]);
+  useEffect(() => {
+    let stale = false;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const list = q.trim().length >= 2 ? await customersApi.search(q) : await customersApi.getAll();
+        if (!stale) setCustomers(list);
+      } finally { if (!stale) setLoading(false); }
+    };
+    const t = window.setTimeout(load, q ? 220 : 0);
+    return () => { stale = true; window.clearTimeout(t); };
+  }, [q]);
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -157,7 +151,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="font-mono text-sm font-bold text-slate-900">#{t.ticketNumber}</span>
-                    <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${STATUS_COLOR[t.status]}`}>{STATUS_LABEL[t.status] ?? t.status}</span>
+                    <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${STATUS_COLOR[t.status as TicketStatus]}`}>{STATUS_LABEL[t.status as TicketStatus] ?? t.status}</span>
                     <span className="ml-2 text-sm text-slate-600">{t.category?.name}</span>
                   </div>
                   <span className="text-xs text-slate-400">{fmt(t.createdAt)}</span>

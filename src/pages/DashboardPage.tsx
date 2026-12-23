@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ticketsApi } from '../services/api';
 import type { Ticket } from '../types';
+import { STATUS_LABEL, STATUS_COLOR } from '../constants/status';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -22,32 +23,6 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const getStatusLabel = (status: string) => {
-    const labels: Record<string, string> = {
-      QUEUE: 'In Coda',
-      IN_PROGRESS: 'In Lavorazione',
-      SUSPENDED: 'Sospeso',
-      WAITING_PARTS: 'Attesa Pezzi',
-      COMPLETED: 'Completato',
-      WAITING_APPROVAL: 'Attesa Approvazione',
-      DELIVERED: 'Consegnato',
-    };
-    return labels[status] || status;
-  };
-
-  const getStatusColor = (status: string) => {
-    const colors: Record<string, string> = {
-      QUEUE: 'bg-gray-100 text-gray-800',
-      IN_PROGRESS: 'bg-blue-100 text-blue-800',
-      SUSPENDED: 'bg-yellow-100 text-yellow-800',
-      WAITING_PARTS: 'bg-orange-100 text-orange-800',
-      COMPLETED: 'bg-green-100 text-green-800',
-      WAITING_APPROVAL: 'bg-purple-100 text-purple-800',
-      DELIVERED: 'bg-emerald-100 text-emerald-800',
-    };
-    return colors[status] || 'bg-gray-100 text-gray-800';
   };
 
   const activeTickets = tickets.filter(t => t.status !== 'DELIVERED');
@@ -138,8 +113,8 @@ export default function DashboardPage() {
                     {ticket.deviceDescription}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(ticket.status)}`}>
-                      {getStatusLabel(ticket.status)}
+                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${STATUS_COLOR[ticket.status]}`}>
+                      {STATUS_LABEL[ticket.status]}
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">

@@ -81,6 +81,8 @@ model Ticket {
   statusChanges TicketStatusChange[]
   media         TicketMedia[]
 
+  @@index([createdAt])
+  @@index([customerId])
   @@map("tickets")
 }
 
@@ -107,6 +109,7 @@ model TicketNote {
   author  User         @relation(fields: [authorId], references: [id])
   media   TicketMedia[]
 
+  @@index([ticketId])
   @@map("ticket_notes")
 }
 
@@ -146,6 +149,8 @@ model TicketStatusChange {
   ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   changedBy User   @relation(fields: [changedById], references: [id])
 
+  @@index([changedAt])
+  @@index([ticketId])
   @@map("ticket_status_changes")
 }
 

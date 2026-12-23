@@ -1,12 +1,11 @@
+import { prisma } from '../prisma.js';
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import fs from 'fs';
 import path from 'path';
 import { AuthRequest, authMiddleware } from '../middleware/auth.js';
 import { upload } from '../middleware/upload.js';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // Upload media per un ticket
 router.post('/upload/:ticketId', authMiddleware, upload.array('files', 10), async (req: AuthRequest, res: Response) => {

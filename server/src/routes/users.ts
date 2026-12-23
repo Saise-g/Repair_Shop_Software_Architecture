@@ -1,11 +1,11 @@
+import { prisma } from '../prisma.js';
 import { Router, Response } from 'express';
-import { PrismaClient, UserRole } from '@prisma/client';
+import { UserRole } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { AuthRequest, authMiddleware, requireAdmin } from '../middleware/auth.js';
 
 const router = Router();
-const prisma = new PrismaClient();
 const ROLE_VALUES = ['ADMIN', 'RECEPTIONIST', 'TECHNICIAN'] as const;
 
 const userSelect = {

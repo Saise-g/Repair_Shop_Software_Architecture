@@ -1,9 +1,8 @@
+import { prisma } from '../prisma.js';
 import cron from 'node-cron';
-import { PrismaClient } from '@prisma/client';
 import fs from 'fs';
 import path from 'path';
 
-const prisma = new PrismaClient();
 
 // Esegui ogni giorno alle 3:00 di notte
 const cleanupJob = cron.schedule('0 3 * * *', async () => {

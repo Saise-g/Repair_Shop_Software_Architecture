@@ -5,6 +5,7 @@ import type { Ticket, TicketNote, TicketStatus } from '../types';
 import { createPortal } from 'react-dom';
 import PrintDocument from '../components/PrintDocument';
 import NotesPanel from '../components/NotesPanel';
+import { STATUS_LABEL, STATUS_COLOR, STATUSES } from '../constants/status';
 
 export default function LabPage() {
   const { id } = useParams<{ id: string }>();
@@ -51,32 +52,6 @@ export default function LabPage() {
 
   const handleNoteAdded = (note: TicketNote) => {
     setNotes((prev) => [note, ...prev]);
-  };
-
-  const getStatusLabel = (status: string) => {
-    const labels: Record<string, string> = {
-      QUEUE: 'In Coda',
-      IN_PROGRESS: 'In Lavorazione',
-      SUSPENDED: 'Sospeso',
-      WAITING_PARTS: 'Attesa Pezzi',
-      COMPLETED: 'Completato',
-      WAITING_APPROVAL: 'Attesa Approvazione',
-      DELIVERED: 'Consegnato',
-    };
-    return labels[status] || status;
-  };
-
-  const getStatusColor = (status: string) => {
-    const colors: Record<string, string> = {
-      QUEUE: 'bg-gray-100 text-gray-800',
-      IN_PROGRESS: 'bg-blue-100 text-blue-800',
-      SUSPENDED: 'bg-yellow-100 text-yellow-800',
-      WAITING_PARTS: 'bg-orange-100 text-orange-800',
-      COMPLETED: 'bg-green-100 text-green-800',
-      WAITING_APPROVAL: 'bg-purple-100 text-purple-800',
-      DELIVERED: 'bg-emerald-100 text-emerald-800',
-    };
-    return colors[status] || 'bg-gray-100 text-gray-800';
   };
 
   if (loading) {
@@ -162,8 +137,8 @@ export default function LabPage() {
           {/* Stato Attuale */}
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">Stato</h2>
-            <div className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(ticket.status)}`}>
-              {getStatusLabel(ticket.status)}
+            <div className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${STATUS_COLOR[ticket.status]}`}>
+              {STATUS_LABEL[ticket.status]}
             </div>
           </div>
 
@@ -171,7 +146,7 @@ export default function LabPage() {
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">Cambia Stato</h2>
             <div className="space-y-2">
-              {(['QUEUE', 'IN_PROGRESS', 'SUSPENDED', 'WAITING_PARTS', 'COMPLETED', 'WAITING_APPROVAL', 'DELIVERED'] as TicketStatus[]).map((status) => (
+              {STATUSES.map((status) => (
                 <button
                   key={status}
                   onClick={() => handleStatusChange(status)}
@@ -182,7 +157,7 @@ export default function LabPage() {
                       : 'hover:bg-gray-50 border border-gray-200'
                   }`}
                 >
-                  {getStatusLabel(status)}
+                  {STATUS_LABEL[status]}
                 </button>
               ))}
             </div>
@@ -223,7 +198,7 @@ export default function LabPage() {
             <ul className="space-y-2 text-sm">
               {(ticket.statusChanges ?? []).map((c) => (
                 <li key={c.id}>
-                  <div className="font-medium">{getStatusLabel(c.newStatus)}</div>
+                  <div className="font-medium">{STATUS_LABEL[c.newStatus]}</div>
                   <div className="text-gray-500">
                     {new Date(c.changedAt).toLocaleString('it-IT')}
                     {c.station && ` · ${c.station === 'LAB' ? 'Laboratorio' : 'Front desk'}`}

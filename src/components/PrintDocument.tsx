@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { settingsApi } from '../services/api';
 import type { Ticket, TicketNote } from '../types';
+import { STATUS_LABEL } from '../constants/status';
 
 type Shop = {
   name: string; address: string; phone: string; email: string;
@@ -27,11 +28,6 @@ function useShop(): Shop {
 }
 
 export type PrintMode = 'checkin' | 'checkout';
-const STATUS_LABELS: Record<string, string> = {
-  QUEUE: 'In coda', IN_PROGRESS: 'In lavorazione', SUSPENDED: 'Sospeso',
-  WAITING_PARTS: 'Attesa pezzi', COMPLETED: 'Completato',
-  WAITING_APPROVAL: 'Attesa approvazione', DELIVERED: 'Consegnato',
-};
 function Title({ n, children }: { n: number; children: ReactNode }) {
   return <h2 className="mt-4 mb-1 border-b border-black pb-0.5 font-bold uppercase">{n}. {children}</h2>;
 }
@@ -75,7 +71,7 @@ export default function PrintDocument({ ticket, notes, mode }: { ticket: Ticket;
         <Row label="Categoria" value={ticket.category.name} />
         <Row label="Descrizione" value={ticket.deviceDescription} />
         <Row label="Problema dichiarato" value={ticket.issueDescription} />
-        <Row label="Stato attuale" value={STATUS_LABELS[ticket.status] || ticket.status} />
+        <Row label="Stato attuale" value={STATUS_LABEL[ticket.status] || ticket.status} />
       </tbody></table>
 
       {isCheckout ? (
