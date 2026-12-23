@@ -1,0 +1,245 @@
+import { Router, Response } from 'express';
+import { PrismaClient, TicketStatus } from '@prisma/client';
+import { AuthRequest, authMiddleware } from '../middleware/auth.js';
+
+const router = Router();
+const prisma = new PrismaClient();
+
+// Genera numero ticket progressivo
+async function generateTicketNumber(): Promise<string> {
+  const today = new Date();
+  const dateStr = today.toISOString().split('T')[0].replace(/-/g, '');
+  
+  // Conta ticket creati oggi
+  const startOfDay = new Date(today.setHours(0, 0, 0, 0));
+  const endOfDay = new Date(today.setHours(23, 59, 59, 999));
+  
+  const count = await prisma.ticket.count({
+    where: {
+      createdAt: {
+        gte: startOfDay,
+        lte: endOfDay,
+      },
+    },
+  });
+
+  return `${dateStr}-${String(count + 1).padStart(3, '0')}`;
+}
+
+// Lista tutti i ticket
+router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const tickets = await prisma.ticket.findMany({
+      include: {
+        customer: true,
+        category: true,
+        createdBy: {
+          select: { id: true, name: true, surname: true },
+        },
+        assignedTo: {
+          select: { id: true, name: true, surname: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json(tickets);
+  } catch (error) {
+    console.error('Errore lista ticket:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Singolo ticket con note
+router.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const ticket = await prisma.ticket.findUnique({
+      where: { id: req.params.id },
+      include: {
+        customer: true,
+        category: true,
+        createdBy: {
+          select: { id: true, name: true, surname: true },
+        },
+        assignedTo: {
+          select: { id: true, name: true, surname: true },
+        },
+        notes: {
+          include: {
+            author: {
+              select: { id: true, name: true, surname: true },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        },
+        statusChanges: {
+          orderBy: { changedAt: 'desc' },
+        },
+      },
+    });
+
+    if (!ticket) {
+      return res.status(404).json({ error: 'Ticket non trovato' });
+    }
+
+    res.json(ticket);
+  } catch (error) {
+    console.error('Errore dettaglio ticket:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Crea nuovo ticket
+router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { customerId, categoryId, deviceDescription, issueDescription } = req.body;
+
+    if (!customerId || !categoryId || !deviceDescription || !issueDescription) {
+      return res.status(400).json({ error: 'Tutti i campi sono obbligatori' });
+    }
+
+    const ticketNumber = await generateTicketNumber();
+
+    const ticket = await prisma.ticket.create({
+      data: {
+        ticketNumber,
+        customerId,
+        categoryId,
+        deviceDescription,
+        issueDescription,
+        createdById: req.userId!,
+        status: 'QUEUE',
+      },
+      include: {
+        customer: true,
+        category: true,
+      },
+    });
+
+    // Registra creazione come primo cambio stato
+    await prisma.ticketStatusChange.create({
+      data: {
+        ticketId: ticket.id,
+        oldStatus: 'QUEUE',
+        newStatus: 'QUEUE',
+        changedById: req.userId!,
+      },
+    });
+
+    res.status(201).json(ticket);
+  } catch (error) {
+    console.error('Errore creazione ticket:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Aggiorna stato ticket
+router.patch('/:id/status', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { status } = req.body;
+
+    if (!status) {
+      return res.status(400).json({ error: 'Stato obbligatorio' });
+    }
+
+    const validStatuses: TicketStatus[] = [
+      'QUEUE', 'IN_PROGRESS', 'SUSPENDED', 'WAITING_PARTS',
+      'COMPLETED', 'WAITING_APPROVAL', 'DELIVERED',
+    ];
+
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ error: 'Stato non valido' });
+    }
+
+    // Ottieni stato attuale
+    const currentTicket = await prisma.ticket.findUnique({
+      where: { id: req.params.id },
+    });
+
+    if (!currentTicket) {
+      return res.status(404).json({ error: 'Ticket non trovato' });
+    }
+
+    const oldStatus = currentTicket.status;
+
+    // Aggiorna ticket
+    const ticket = await prisma.ticket.update({
+      where: { id: req.params.id },
+      data: { status },
+      include: {
+        customer: true,
+        category: true,
+      },
+    });
+
+    // Registra cambio stato
+    await prisma.ticketStatusChange.create({
+      data: {
+        ticketId: ticket.id,
+        oldStatus,
+        newStatus: status,
+        changedById: req.userId!,
+      },
+    });
+
+    res.json(ticket);
+  } catch (error) {
+    console.error('Errore aggiornamento stato:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Aggiungi nota a ticket
+router.post('/:id/notes', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { content, isInternal } = req.body;
+
+    if (!content) {
+      return res.status(400).json({ error: 'Contenuto nota obbligatorio' });
+    }
+
+    const note = await prisma.ticketNote.create({
+      data: {
+        ticketId: req.params.id,
+        authorId: req.userId!,
+        content,
+        isInternal: isInternal || false,
+      },
+      include: {
+        author: {
+          select: { id: true, name: true, surname: true },
+        },
+      },
+    });
+
+    res.status(201).json(note);
+  } catch (error) {
+    console.error('Errore aggiunta nota:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Assegna ticket a tecnico
+router.patch('/:id/assign', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { assignedToId } = req.body;
+
+    const ticket = await prisma.ticket.update({
+      where: { id: req.params.id },
+      data: { assignedToId },
+      include: {
+        customer: true,
+        category: true,
+        assignedTo: {
+          select: { id: true, name: true, surname: true },
+        },
+      },
+    });
+
+    res.json(ticket);
+  } catch (error) {
+    console.error('Errore assegnazione ticket:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+export default router;
