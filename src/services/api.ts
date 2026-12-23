@@ -23,7 +23,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    // Un 401 dal login è una password errata: non ricaricare la pagina
+    const isLogin = error.config?.url?.startsWith('/api/auth/login');
+    if (error.response?.status === 401 && !isLogin) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       window.location.href = '/login';
@@ -66,7 +68,7 @@ export const customersApi = {
   },
 
   search: async (query: string) => {
-    const response = await api.get(`/api/customers/search?q=${query}`);
+    const response = await api.get('/api/customers/search', { params: { q: query } });
     return response.data;
   },
 

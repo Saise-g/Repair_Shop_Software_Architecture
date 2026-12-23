@@ -1,0 +1,540 @@
+diff --git a/README.md b/README.md
+index d0aa81a..7b8cc5c 100644
+--- a/README.md
++++ b/README.md
+@@ -1,163 +1,112 @@
+ # Sistema Gestionale Riparazioni
+ 
+-Sistema web per la gestione di un centro riparazioni (PC, smartphone, console, ecc.)
++Gestionale web per un centro riparazioni (PC, smartphone, console, ecc.): check-in dei dispositivi, lavorazione in laboratorio e stampa dei documenti.
+ 
+-## 🏗️ Architettura
++**Tecnologie:** React, Vite e Tailwind CSS (frontend) · Node.js, Express e Prisma (backend) · PostgreSQL (database)
+ 
+-- **Frontend**: React + TypeScript + Vite + Tailwind CSS
+-- **Backend**: Node.js + Express + TypeScript
+-- **Database**: PostgreSQL
+-- **ORM**: Prisma
+-- **Deployment**: Docker Compose
++## Setup con Docker (consigliato)
+ 
+-## 📋 Funzionalità
++Serve solo [Docker](https://docs.docker.com/get-docker/) con Docker Compose, oltre a Git.
+ 
+-### Modulo Check-in
+-- Registrazione nuovo cliente o selezione da lista
+-- Inserimento dati dispositivo (categoria, descrizione, problema)
+-- Generazione numero ticket univoco
+-- Stampa modulo firma cliente + informativa GDPR
++**1. Scarica il progetto**
+ 
+-### Modulo Lab
+-- Tracking stato riparazione (coda, in lavorazione, sospeso, attesa pezzi, completato, attesa approvazione)
+-- Note interne (visibili solo ai tecnici)
+-- Note per cliente (visibili al cliente)
+-- Stampa modulo check-out con firma
++```bash
++git clone https://github.com/Saise-g/Repair_Shop_Software_Architecture.git
++cd Repair_Shop_Software_Architecture
++```
+ 
+-### Autenticazione
+-- Login con username/password
+-- Login con scansione barcode
+-- Ruoli: Admin, Receptionist, Technician
+-- Sessioni con timeout automatico
++**2. Avvia i servizi**
+ 
+-### Gestione
+-- Gestione categorie dispositivo
+-- Gestione utenti/operatori
+-- Lista clienti
+-- Storico ticket
++```bash
++docker compose up -d --build
++```
+ 
+-## 🚀 Setup e Avvio
++**3. Prepara il database** (solo la prima volta)
+ 
+-### Prerequisiti
+-- Docker e Docker Compose installati
+-- Node.js 20+ (per sviluppo locale senza Docker)
++```bash
++docker compose exec backend npx prisma db push
++docker compose exec backend npm run prisma:seed
++```
+ 
+-### Avvio con Docker (Consigliato)
++**4. Apri** http://localhost:3000 e accedi con `admin` / `admin123`.
+ 
+-```bash
+-# Build e avvio di tutti i servizi
+-docker-compose up --build
++## Setup senza Docker (sviluppo locale)
+ 
+-# Il sistema sarà disponibile a:
+-# - Frontend: http://localhost:3000
+-# - Backend API: http://localhost:4000
+-# - Database: localhost:5432
++Servono Git, Node.js 20+ e PostgreSQL 15+.
++
++**1. Scarica il progetto** (vedi il passo 1 qui sopra).
++
++**2. Crea utente e database** da `psql`, come amministratore di PostgreSQL:
++
++```sql
++CREATE USER repair_user WITH PASSWORD 'repair_password';
++CREATE DATABASE repair_shop OWNER repair_user;
+ ```
+ 
+-### Sviluppo Locale (senza Docker)
++In alternativa, se hai Docker solo per il database: `docker compose up -d postgres`.
+ 
+-```bash
+-# 1. Avvia PostgreSQL (docker-compose solo per il db)
+-docker-compose up -d postgres
++**3. Avvia il backend**
+ 
+-# 2. Backend
++```bash
+ cd server
+ npm install
+-npx prisma migrate dev
+-npm run dev
+-
+-# 3. Frontend (in un altro terminale)
+-npm install
++cp .env.example .env
++npx prisma db push
++npm run prisma:seed
+ npm run dev
+ ```
+ 
+-### Primo Setup Database
++**4. Avvia il frontend** in un secondo terminale, dalla cartella principale:
+ 
+ ```bash
+-cd server
+-
+-# Crea le tabelle nel database
+-npx prisma migrate dev --name init
+-
+-# (Opzionale) Apri Prisma Studio per vedere i dati
+-npx prisma studio
++npm install
++npm run dev
+ ```
+ 
+-## 📊 Struttura Database
++**5. Apri** http://localhost:3000.
+ 
+-### Tabelle Principali
++## Utenti di prova
+ 
+-- **users**: Operatori (admin, receptionist, technician)
+-- **customers**: Clienti
+-- **categories**: Categorie dispositivo
+-- **tickets**: Ticket di riparazione
+-- **ticket_notes**: Note (interne e per cliente)
+-- **ticket_status_changes**: Storico cambiamenti stato
++| Ruolo | Username | Password | Barcode |
++|---|---|---|---|
++| Admin | `admin` | `admin123` | `ADMIN001` |
++| Receptionist | `receptionist` | `reception123` | `REC001` |
++| Tecnico | `technician` | `tech123` | `TECH001` |
++| Tecnico + Admin | `capotecnico` | `capo123` | `CAPO001` |
+ 
+-### Stati Ticket
++## Indirizzi
+ 
+-- `QUEUE`: In coda
+-- `IN_PROGRESS`: In lavorazione
+-- `SUSPENDED`: Sospeso
+-- `WAITING_PARTS`: In attesa di pezzi di ricambio
+-- `COMPLETED`: Completato
+-- `WAITING_APPROVAL`: In attesa di approvazione cliente
+-- `DELIVERED`: Consegnato al cliente
++| Servizio | Indirizzo |
++|---|---|
++| Frontend | http://localhost:3000 |
++| Backend (controllo) | http://localhost:4000/health |
++| Database (controllo) | http://localhost:4000/db-test |
++| PostgreSQL | `localhost:5432` |
+ 
+-## 🔐 Sicurezza
++## Cancellazione automatica dei dati
+ 
+-- Password hash con bcrypt
+-- JWT per autenticazione
+-- Sessioni con timeout
+-- Barcode univoci per ogni operatore
+-- CORS configurato per il frontend
++Ogni notte alle 3:00 (ora del server; in Docker di norma UTC) il backend **elimina definitivamente i ticket creati da più di due anni**, in qualsiasi stato, con note, storico e file allegati. I clienti restano. Se ti serve conservare lo storico, fai un backup.
+ 
+-## 📝 Note di Sviluppo
+-
+-- Interfaccia completamente in italiano
+-- UI pulita e minimale
+-- Stampa documenti con CSS @media print
+-- Barcode generati con JsBarcode
+-- Nessuna dipendenza da servizi esterni
+-
+-## 🧪 Testing
++## Comandi utili
+ 
+ ```bash
+-# Test connessione database
+-curl http://localhost:4000/health
+-curl http://localhost:4000/db-test
+-
+-# Apri Prisma Studio per gestire i dati
+-cd server && npx prisma studio
++docker compose logs -f backend   # log del backend
++docker compose down              # ferma tutto (i dati restano)
++docker compose down -v           # ferma tutto e CANCELLA il database
+ ```
+ 
+-## 📦 Comandi Utili
++Per esplorare i dati: `cd server && npx prisma studio` (richiede il setup locale).
+ 
+-```bash
+-# Docker
+-docker-compose up -d          # Avvia in background
+-docker-compose down           # Ferma tutto
+-docker-compose logs -f        # Vedi log in tempo reale
+-docker-compose restart        # Riavvia i servizi
+-
+-# Database
+-npx prisma studio             # UI per gestire i dati
+-npx prisma migrate dev        # Applica modifiche schema
+-npx prisma db seed            # Inserisci dati di test
+-
+-# Backend
+-npm run dev                   # Avvia server in development
+-npm run build                 # Build per produzione
+-
+-# Frontend
+-npm run dev                   # Avvia frontend in development
+-npm run build                 # Build per produzione
+-```
++## Problemi comuni
++
++- **Porta già in uso (3000, 4000 o 5432):** chiudi il programma che la occupa. Spesso sulla 5432 c'è un PostgreSQL già installato.
++- **Errore `migrate` su database vuoto:** usa `npx prisma db push`. Le migrazioni presenti nella repo non includono quella iniziale.
++- **Il login non funziona:** controlla di aver eseguito il seed (passo del database).
+ 
+-## 👥 Utenti di Default
++## Prima di andare in produzione
+ 
+-Dopo il setup iniziale, crea il primo utente admin tramite Prisma Studio o API.
++La configurazione attuale è pensata per lo sviluppo. Cambia `JWT_SECRET` e le password (database e utenti di prova), usa HTTPS e configura i backup.
+ 
+-## 📄 Licenza
++## Licenza
+ 
+-Proprietario - Centro Riparazioni
++GNU GPL v3, vedi [LICENSE](LICENSE).
+diff --git a/server/src/index.ts b/server/src/index.ts
+index 84d057f..2e054de 100644
+--- a/server/src/index.ts
++++ b/server/src/index.ts
+@@ -19,6 +19,8 @@ app.use(cors({
+   origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+   credentials: true,
+ }));
++// Il logo in base64 (max 2 MB) supera il limite predefinito di 100 kB
++app.use('/api/settings', express.json({ limit: '3mb' }));
+ app.use(express.json());
+ 
+ // Servire file statici (media caricati)
+diff --git a/server/src/routes/categories.ts b/server/src/routes/categories.ts
+index 9a49c81..f652327 100644
+--- a/server/src/routes/categories.ts
++++ b/server/src/routes/categories.ts
+@@ -1,6 +1,6 @@
+ import { Router, Response } from 'express';
+ import { PrismaClient } from '@prisma/client';
+-import { AuthRequest, authMiddleware } from '../middleware/auth.js';
++import { AuthRequest, authMiddleware, requireAdmin } from '../middleware/auth.js';
+ 
+ const router = Router();
+ const prisma = new PrismaClient();
+@@ -20,7 +20,7 @@ router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
+ });
+ 
+ // Crea nuova categoria
+-router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
++router.post('/', authMiddleware, requireAdmin, async (req: AuthRequest, res: Response) => {
+   try {
+     const { name } = req.body;
+ 
+@@ -43,7 +43,7 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
+ });
+ 
+ // Disattiva categoria
+-router.delete('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
++router.delete('/:id', authMiddleware, requireAdmin, async (req: AuthRequest, res: Response) => {
+   try {
+     await prisma.category.update({
+       where: { id: req.params.id },
+diff --git a/server/src/routes/media.ts b/server/src/routes/media.ts
+index d4aca8d..d097ec1 100644
+--- a/server/src/routes/media.ts
++++ b/server/src/routes/media.ts
+@@ -1,4 +1,4 @@
+-import { Router, Response } from 'express';
++import { Router, Request, Response } from 'express';
+ import { PrismaClient } from '@prisma/client';
+ import fs from 'fs';
+ import path from 'path';
+@@ -113,9 +113,10 @@ router.delete('/:id', authMiddleware, async (req: AuthRequest, res: Response) =>
+ router.get('/file/:filename', async (req: Request, res: Response) => {
+   try {
+     const { filename } = req.params;
+-    const filePath = path.join(process.cwd(), 'uploads', filename);
++    // basename impedisce di uscire dalla cartella uploads (es. "../")
++    const filePath = path.join(process.cwd(), 'uploads', path.basename(filename));
+ 
+-    if (!fs.existsSync(filePath)) {
++    if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+       return res.status(404).json({ error: 'File non trovato' });
+     }
+ 
+diff --git a/server/src/routes/tickets.ts b/server/src/routes/tickets.ts
+index 267580d..8669cd9 100644
+--- a/server/src/routes/tickets.ts
++++ b/server/src/routes/tickets.ts
+@@ -5,25 +5,18 @@ import { AuthRequest, authMiddleware } from '../middleware/auth.js';
+ const router = Router();
+ const prisma = new PrismaClient();
+ 
+-// Genera numero ticket progressivo
++// Genera numero ticket progressivo (AAAAMMGG-001)
+ async function generateTicketNumber(): Promise<string> {
+-  const today = new Date();
+-  const dateStr = today.toISOString().split('T')[0].replace(/-/g, '');
+-  
+-  // Conta ticket creati oggi
+-  const startOfDay = new Date(today.setHours(0, 0, 0, 0));
+-  const endOfDay = new Date(today.setHours(23, 59, 59, 999));
+-  
+-  const count = await prisma.ticket.count({
+-    where: {
+-      createdAt: {
+-        gte: startOfDay,
+-        lte: endOfDay,
+-      },
+-    },
++  const prefix = new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-';
++
++  // Parte dal numero più alto di oggi: contare i ticket crea doppioni se ne manca uno
++  const existing = await prisma.ticket.findMany({
++    where: { ticketNumber: { startsWith: prefix } },
++    select: { ticketNumber: true },
+   });
++  const last = existing.reduce((max, t) => Math.max(max, Number(t.ticketNumber.slice(prefix.length)) || 0), 0);
+ 
+-  return `${dateStr}-${String(count + 1).padStart(3, '0')}`;
++  return prefix + String(last + 1).padStart(3, '0');
+ }
+ 
+ // Lista tutti i ticket
+@@ -83,7 +76,7 @@ router.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
+         notes: {
+           include: {
+             author: {
+-              select: { id: true, name: true, surname: true },
++              select: { id: true, name: true, surname: true, username: true, roles: true },
+             },
+           },
+           orderBy: { createdAt: 'desc' },
+@@ -114,23 +107,32 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
+       return res.status(400).json({ error: 'Tutti i campi sono obbligatori' });
+     }
+ 
+-    const ticketNumber = await generateTicketNumber();
+-
+-    const ticket = await prisma.ticket.create({
+-      data: {
+-        ticketNumber,
+-        customerId,
+-        categoryId,
+-        deviceDescription,
+-        issueDescription,
+-        createdById: req.userId!,
+-        status: 'QUEUE',
+-      },
+-      include: {
+-        customer: true,
+-        category: true,
+-      },
+-    });
++    // Se due check-in avvengono insieme il numero può coincidere: riprova
++    const createTicket = async (attempt = 1) => {
++      const ticketNumber = await generateTicketNumber();
++      try {
++        return await prisma.ticket.create({
++          data: {
++            ticketNumber,
++            customerId,
++            categoryId,
++            deviceDescription,
++            issueDescription,
++            createdById: req.userId!,
++            status: 'QUEUE',
++          },
++          include: {
++            customer: true,
++            category: true,
++          },
++        });
++      } catch (error) {
++        const duplicate = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
++        if (duplicate && attempt < 5) return createTicket(attempt + 1);
++        throw error;
++      }
++    };
++    const ticket = await createTicket();
+ 
+     // Registra creazione come primo cambio stato
+     await prisma.ticketStatusChange.create({
+@@ -223,7 +225,7 @@ router.post('/:id/notes', authMiddleware, async (req: AuthRequest, res: Response
+       },
+       include: {
+         author: {
+-          select: { id: true, name: true, surname: true },
++          select: { id: true, name: true, surname: true, username: true, roles: true },
+         },
+       },
+     });
+diff --git a/src/App.tsx b/src/App.tsx
+index ec1f543..48528a1 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -8,6 +8,7 @@ import GlobalSearch from './components/GlobalSearch';
+ import UsersPage from './pages/UsersPage';
+ import CustomersPage from './pages/CustomersPage';
+ import SettingsPage from './pages/SettingsPage';
++import { settingsApi } from './services/api';
+ import type { User } from './types';
+ 
+ function rolesOf(user: User): string[] {
+@@ -30,7 +31,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
+ function useShopSettings() {
+   const [settings, setSettings] = useState<any>(null);
+   useEffect(() => {
+-    const load = () => fetch('/api/settings').then(r => r.ok ? r.json() : null).then(v => v && setSettings(v)).catch(() => {});
++    const load = () => settingsApi.get().then(setSettings).catch(() => {});
+     load();
+     window.addEventListener('shop-settings-updated', load);
+     return () => window.removeEventListener('shop-settings-updated', load);
+diff --git a/src/components/PrintDocument.tsx b/src/components/PrintDocument.tsx
+index 372d467..c2fb69a 100644
+--- a/src/components/PrintDocument.tsx
++++ b/src/components/PrintDocument.tsx
+@@ -1,4 +1,5 @@
+ import { useEffect, useState, type ReactNode } from 'react';
++import { settingsApi } from '../services/api';
+ import type { Ticket, TicketNote } from '../types';
+ 
+ type Shop = {
+@@ -13,15 +14,12 @@ function useShop(): Shop {
+   useEffect(() => {
+     (async () => {
+       try {
+-        const r = await fetch('/api/settings');
+-        if (r.ok) {
+-          const d = await r.json();
+-          setShop({
+-            name: d.name || FALLBACK.name, address: d.address || '', phone: d.phone || '',
+-            email: d.email || '', vat: d.vat || '', custodyDays: d.custodyDays ?? 90,
+-            logoUrl: d.logoUrl, logoBase64: d.logoBase64,
+-          });
+-        }
++        const d = await settingsApi.get();
++        setShop({
++          name: d.name || FALLBACK.name, address: d.address || '', phone: d.phone || '',
++          email: d.email || '', vat: d.vat || '', custodyDays: d.custodyDays ?? 90,
++          logoUrl: d.logoUrl, logoBase64: d.logoBase64,
++        });
+       } catch {}
+     })();
+   }, []);
+diff --git a/src/pages/CustomersPage.tsx b/src/pages/CustomersPage.tsx
+index a1c94a1..4fef6e2 100644
+--- a/src/pages/CustomersPage.tsx
++++ b/src/pages/CustomersPage.tsx
+@@ -89,7 +89,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
+     finally { setSaving(false); }
+   };
+   if (loading || !data) return <div className="py-10 text-center text-slate-500">Caricamento…</div>;
+-  const tickets = data.tickets ?? [];
++  const tickets: any[] = data.tickets ?? [];
+   const totals = tickets.reduce<Record<string, number>>((acc, t) => { acc[t.status] = (acc[t.status] ?? 0) + 1; return acc; }, {});
+ 
+   return (
+@@ -117,7 +117,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
+               <div className="rounded-lg bg-amber-50 px-3 py-2">
+                 <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Aperti</div>
+                 <div className="text-xl font-black tabular-nums text-amber-800">
+-                  {(totals.QUEUE ?? 0) + (totals.IN_PROGRESS ?? 0) + (totals.WAITING_PARTS ?? 0) + (totals.SUSPENDED ?? 0)}
++                  {(totals.QUEUE ?? 0) + (totals.IN_PROGRESS ?? 0) + (totals.WAITING_PARTS ?? 0) + (totals.SUSPENDED ?? 0) + (totals.WAITING_APPROVAL ?? 0)}
+                 </div>
+               </div>
+               <div className="rounded-lg bg-emerald-50 px-3 py-2">
+diff --git a/src/pages/SettingsPage.tsx b/src/pages/SettingsPage.tsx
+index 58c497f..900f1c5 100644
+--- a/src/pages/SettingsPage.tsx
++++ b/src/pages/SettingsPage.tsx
+@@ -55,7 +55,7 @@ export default function SettingsPage() {
+   const save = async () => {
+     setSaving(true); setError(''); setOk('');
+     try {
+-      const payload: Record<string, unknown> = { name: draft.name, address: draft.address, phone: draft.phone, email: draft.email || null, vat: draft.vat, custodyDays: draft.custodyDays };
++      const payload: Record<string, unknown> = { name: draft.name, address: draft.address, phone: draft.phone, email: draft.email ?? '', vat: draft.vat, custodyDays: draft.custodyDays };
+       if (logoMode === 'upload') { payload.logoBase64 = draft.logoBase64; payload.logoUrl = null; }
+       else if (logoMode === 'url') { payload.logoUrl = draft.logoUrl; payload.logoBase64 = null; }
+       else { payload.logoUrl = null; payload.logoBase64 = null; }
+diff --git a/src/services/api.ts b/src/services/api.ts
+index 10919c3..d4d91d8 100644
+--- a/src/services/api.ts
++++ b/src/services/api.ts
+@@ -23,7 +23,9 @@ api.interceptors.request.use((config) => {
+ api.interceptors.response.use(
+   (response) => response,
+   (error) => {
+-    if (error.response?.status === 401) {
++    // Un 401 dal login è una password errata: non ricaricare la pagina
++    const isLogin = error.config?.url?.startsWith('/api/auth/login');
++    if (error.response?.status === 401 && !isLogin) {
+       localStorage.removeItem('token');
+       localStorage.removeItem('user');
+       window.location.href = '/login';
+@@ -66,7 +68,7 @@ export const customersApi = {
+   },
+ 
+   search: async (query: string) => {
+-    const response = await api.get(`/api/customers/search?q=${query}`);
++    const response = await api.get('/api/customers/search', { params: { q: query } });
+     return response.data;
+   },
+ 
+diff --git a/src/types/index.ts b/src/types/index.ts
+index 8f9b4ed..0a3fa00 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -5,10 +5,12 @@ export interface User {
+   username: string;
+   name: string;
+   surname: string;
+-  role: 'ADMIN' | 'RECEPTIONIST' | 'TECHNICIAN';
+   roles: UserRole[];
+   role?: UserRole;
+   barcode?: string;
++  active?: boolean;
++  createdAt?: string;
++  _count?: { createdTickets: number; assignedTickets: number; notes: number };
+ }
+ 
+ export interface Customer {

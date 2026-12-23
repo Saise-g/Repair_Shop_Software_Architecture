@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { settingsApi } from '../services/api';
 import type { Ticket, TicketNote } from '../types';
 
 type Shop = {
@@ -13,15 +14,12 @@ function useShop(): Shop {
   useEffect(() => {
     (async () => {
       try {
-        const r = await fetch('/api/settings');
-        if (r.ok) {
-          const d = await r.json();
-          setShop({
-            name: d.name || FALLBACK.name, address: d.address || '', phone: d.phone || '',
-            email: d.email || '', vat: d.vat || '', custodyDays: d.custodyDays ?? 90,
-            logoUrl: d.logoUrl, logoBase64: d.logoBase64,
-          });
-        }
+        const d = await settingsApi.get();
+        setShop({
+          name: d.name || FALLBACK.name, address: d.address || '', phone: d.phone || '',
+          email: d.email || '', vat: d.vat || '', custodyDays: d.custodyDays ?? 90,
+          logoUrl: d.logoUrl, logoBase64: d.logoBase64,
+        });
       } catch {}
     })();
   }, []);

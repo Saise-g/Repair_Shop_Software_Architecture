@@ -5,25 +5,18 @@ import { AuthRequest, authMiddleware } from '../middleware/auth.js';
 const router = Router();
 const prisma = new PrismaClient();
 
-// Genera numero ticket progressivo
+// Genera numero ticket progressivo (AAAAMMGG-001)
 async function generateTicketNumber(): Promise<string> {
-  const today = new Date();
-  const dateStr = today.toISOString().split('T')[0].replace(/-/g, '');
-  
-  // Conta ticket creati oggi
-  const startOfDay = new Date(today.setHours(0, 0, 0, 0));
-  const endOfDay = new Date(today.setHours(23, 59, 59, 999));
-  
-  const count = await prisma.ticket.count({
-    where: {
-      createdAt: {
-        gte: startOfDay,
-        lte: endOfDay,
-      },
-    },
-  });
+  const prefix = new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-';
 
-  return `${dateStr}-${String(count + 1).padStart(3, '0')}`;
+  // Parte dal numero più alto di oggi: contare i ticket crea doppioni se ne manca uno
+  const existing = await prisma.ticket.findMany({
+    where: { ticketNumber: { startsWith: prefix } },
+    select: { ticketNumber: true },
+  });
+  const last = existing.reduce((max, t) => Math.max(max, Number(t.ticketNumber.slice(prefix.length)) || 0), 0);
+
+  return prefix + String(last + 1).padStart(3, '0');
 }
 
 // Lista tutti i ticket
@@ -83,7 +76,7 @@ router.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
         notes: {
           include: {
             author: {
-              select: { id: true, name: true, surname: true },
+              select: { id: true, name: true, surname: true, username: true, roles: true },
             },
           },
           orderBy: { createdAt: 'desc' },
@@ -114,23 +107,32 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ error: 'Tutti i campi sono obbligatori' });
     }
 
-    const ticketNumber = await generateTicketNumber();
-
-    const ticket = await prisma.ticket.create({
-      data: {
-        ticketNumber,
-        customerId,
-        categoryId,
-        deviceDescription,
-        issueDescription,
-        createdById: req.userId!,
-        status: 'QUEUE',
-      },
-      include: {
-        customer: true,
-        category: true,
-      },
-    });
+    // Se due check-in avvengono insieme il numero può coincidere: riprova
+    const createTicket = async (attempt = 1) => {
+      const ticketNumber = await generateTicketNumber();
+      try {
+        return await prisma.ticket.create({
+          data: {
+            ticketNumber,
+            customerId,
+            categoryId,
+            deviceDescription,
+            issueDescription,
+            createdById: req.userId!,
+            status: 'QUEUE',
+          },
+          include: {
+            customer: true,
+            category: true,
+          },
+        });
+      } catch (error) {
+        const duplicate = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+        if (duplicate && attempt < 5) return createTicket(attempt + 1);
+        throw error;
+      }
+    };
+    const ticket = await createTicket();
 
     // Registra creazione come primo cambio stato
     await prisma.ticketStatusChange.create({
@@ -223,7 +225,7 @@ router.post('/:id/notes', authMiddleware, async (req: AuthRequest, res: Response
       },
       include: {
         author: {
-          select: { id: true, name: true, surname: true },
+          select: { id: true, name: true, surname: true, username: true, roles: true },
         },
       },
     });

@@ -89,7 +89,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
     finally { setSaving(false); }
   };
   if (loading || !data) return <div className="py-10 text-center text-slate-500">Caricamento…</div>;
-  const tickets = data.tickets ?? [];
+  const tickets: any[] = data.tickets ?? [];
   const totals = tickets.reduce<Record<string, number>>((acc, t) => { acc[t.status] = (acc[t.status] ?? 0) + 1; return acc; }, {});
 
   return (
@@ -117,7 +117,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
               <div className="rounded-lg bg-amber-50 px-3 py-2">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Aperti</div>
                 <div className="text-xl font-black tabular-nums text-amber-800">
-                  {(totals.QUEUE ?? 0) + (totals.IN_PROGRESS ?? 0) + (totals.WAITING_PARTS ?? 0) + (totals.SUSPENDED ?? 0)}
+                  {(totals.QUEUE ?? 0) + (totals.IN_PROGRESS ?? 0) + (totals.WAITING_PARTS ?? 0) + (totals.SUSPENDED ?? 0) + (totals.WAITING_APPROVAL ?? 0)}
                 </div>
               </div>
               <div className="rounded-lg bg-emerald-50 px-3 py-2">

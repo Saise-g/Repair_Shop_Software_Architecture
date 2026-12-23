@@ -8,6 +8,7 @@ import GlobalSearch from './components/GlobalSearch';
 import UsersPage from './pages/UsersPage';
 import CustomersPage from './pages/CustomersPage';
 import SettingsPage from './pages/SettingsPage';
+import { settingsApi } from './services/api';
 import type { User } from './types';
 
 function rolesOf(user: User): string[] {
@@ -30,7 +31,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 function useShopSettings() {
   const [settings, setSettings] = useState<any>(null);
   useEffect(() => {
-    const load = () => fetch('/api/settings').then(r => r.ok ? r.json() : null).then(v => v && setSettings(v)).catch(() => {});
+    const load = () => settingsApi.get().then(setSettings).catch(() => {});
     load();
     window.addEventListener('shop-settings-updated', load);
     return () => window.removeEventListener('shop-settings-updated', load);

@@ -55,7 +55,7 @@ export default function SettingsPage() {
   const save = async () => {
     setSaving(true); setError(''); setOk('');
     try {
-      const payload: Record<string, unknown> = { name: draft.name, address: draft.address, phone: draft.phone, email: draft.email || null, vat: draft.vat, custodyDays: draft.custodyDays };
+      const payload: Record<string, unknown> = { name: draft.name, address: draft.address, phone: draft.phone, email: draft.email ?? '', vat: draft.vat, custodyDays: draft.custodyDays };
       if (logoMode === 'upload') { payload.logoBase64 = draft.logoBase64; payload.logoUrl = null; }
       else if (logoMode === 'url') { payload.logoUrl = draft.logoUrl; payload.logoBase64 = null; }
       else { payload.logoUrl = null; payload.logoBase64 = null; }

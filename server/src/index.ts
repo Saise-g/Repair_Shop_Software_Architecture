@@ -19,6 +19,8 @@ app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:3000',
   credentials: true,
 }));
+// Il logo in base64 (max 2 MB) supera il limite predefinito di 100 kB
+app.use('/api/settings', express.json({ limit: '3mb' }));
 app.use(express.json());
 
 // Servire file statici (media caricati)

@@ -1,163 +1,112 @@
 # Sistema Gestionale Riparazioni
 
-Sistema web per la gestione di un centro riparazioni (PC, smartphone, console, ecc.)
+Gestionale web per un centro riparazioni (PC, smartphone, console, ecc.): check-in dei dispositivi, lavorazione in laboratorio e stampa dei documenti.
 
-## 🏗️ Architettura
+**Tecnologie:** React, Vite e Tailwind CSS (frontend) · Node.js, Express e Prisma (backend) · PostgreSQL (database)
 
-- **Frontend**: React + TypeScript + Vite + Tailwind CSS
-- **Backend**: Node.js + Express + TypeScript
-- **Database**: PostgreSQL
-- **ORM**: Prisma
-- **Deployment**: Docker Compose
+## Setup con Docker (consigliato)
 
-## 📋 Funzionalità
+Serve solo [Docker](https://docs.docker.com/get-docker/) con Docker Compose, oltre a Git.
 
-### Modulo Check-in
-- Registrazione nuovo cliente o selezione da lista
-- Inserimento dati dispositivo (categoria, descrizione, problema)
-- Generazione numero ticket univoco
-- Stampa modulo firma cliente + informativa GDPR
-
-### Modulo Lab
-- Tracking stato riparazione (coda, in lavorazione, sospeso, attesa pezzi, completato, attesa approvazione)
-- Note interne (visibili solo ai tecnici)
-- Note per cliente (visibili al cliente)
-- Stampa modulo check-out con firma
-
-### Autenticazione
-- Login con username/password
-- Login con scansione barcode
-- Ruoli: Admin, Receptionist, Technician
-- Sessioni con timeout automatico
-
-### Gestione
-- Gestione categorie dispositivo
-- Gestione utenti/operatori
-- Lista clienti
-- Storico ticket
-
-## 🚀 Setup e Avvio
-
-### Prerequisiti
-- Docker e Docker Compose installati
-- Node.js 20+ (per sviluppo locale senza Docker)
-
-### Avvio con Docker (Consigliato)
+**1. Scarica il progetto**
 
 ```bash
-# Build e avvio di tutti i servizi
-docker-compose up --build
-
-# Il sistema sarà disponibile a:
-# - Frontend: http://localhost:3000
-# - Backend API: http://localhost:4000
-# - Database: localhost:5432
+git clone https://github.com/Saise-g/Repair_Shop_Software_Architecture.git
+cd Repair_Shop_Software_Architecture
 ```
 
-### Sviluppo Locale (senza Docker)
+**2. Avvia i servizi**
 
 ```bash
-# 1. Avvia PostgreSQL (docker-compose solo per il db)
-docker-compose up -d postgres
+docker compose up -d --build
+```
 
-# 2. Backend
+**3. Prepara il database** (solo la prima volta)
+
+```bash
+docker compose exec backend npx prisma db push
+docker compose exec backend npm run prisma:seed
+```
+
+**4. Apri** http://localhost:3000 e accedi con `admin` / `admin123`.
+
+## Setup senza Docker (sviluppo locale)
+
+Servono Git, Node.js 20+ e PostgreSQL 15+.
+
+**1. Scarica il progetto** (vedi il passo 1 qui sopra).
+
+**2. Crea utente e database** da `psql`, come amministratore di PostgreSQL:
+
+```sql
+CREATE USER repair_user WITH PASSWORD 'repair_password';
+CREATE DATABASE repair_shop OWNER repair_user;
+```
+
+In alternativa, se hai Docker solo per il database: `docker compose up -d postgres`.
+
+**3. Avvia il backend**
+
+```bash
 cd server
 npm install
-npx prisma migrate dev
+cp .env.example .env
+npx prisma db push
+npm run prisma:seed
 npm run dev
+```
 
-# 3. Frontend (in un altro terminale)
+**4. Avvia il frontend** in un secondo terminale, dalla cartella principale:
+
+```bash
 npm install
 npm run dev
 ```
 
-### Primo Setup Database
+**5. Apri** http://localhost:3000.
+
+## Utenti di prova
+
+| Ruolo | Username | Password | Barcode |
+|---|---|---|---|
+| Admin | `admin` | `admin123` | `ADMIN001` |
+| Receptionist | `receptionist` | `reception123` | `REC001` |
+| Tecnico | `technician` | `tech123` | `TECH001` |
+| Tecnico + Admin | `capotecnico` | `capo123` | `CAPO001` |
+
+## Indirizzi
+
+| Servizio | Indirizzo |
+|---|---|
+| Frontend | http://localhost:3000 |
+| Backend (controllo) | http://localhost:4000/health |
+| Database (controllo) | http://localhost:4000/db-test |
+| PostgreSQL | `localhost:5432` |
+
+## Cancellazione automatica dei dati
+
+Ogni notte alle 3:00 (ora del server; in Docker di norma UTC) il backend **elimina definitivamente i ticket creati da più di due anni**, in qualsiasi stato, con note, storico e file allegati. I clienti restano. Se ti serve conservare lo storico, fai un backup.
+
+## Comandi utili
 
 ```bash
-cd server
-
-# Crea le tabelle nel database
-npx prisma migrate dev --name init
-
-# (Opzionale) Apri Prisma Studio per vedere i dati
-npx prisma studio
+docker compose logs -f backend   # log del backend
+docker compose down              # ferma tutto (i dati restano)
+docker compose down -v           # ferma tutto e CANCELLA il database
 ```
 
-## 📊 Struttura Database
+Per esplorare i dati: `cd server && npx prisma studio` (richiede il setup locale).
 
-### Tabelle Principali
+## Problemi comuni
 
-- **users**: Operatori (admin, receptionist, technician)
-- **customers**: Clienti
-- **categories**: Categorie dispositivo
-- **tickets**: Ticket di riparazione
-- **ticket_notes**: Note (interne e per cliente)
-- **ticket_status_changes**: Storico cambiamenti stato
+- **Porta già in uso (3000, 4000 o 5432):** chiudi il programma che la occupa. Spesso sulla 5432 c'è un PostgreSQL già installato.
+- **Errore `migrate` su database vuoto:** usa `npx prisma db push`. Le migrazioni presenti nella repo non includono quella iniziale.
+- **Il login non funziona:** controlla di aver eseguito il seed (passo del database).
 
-### Stati Ticket
+## Prima di andare in produzione
 
-- `QUEUE`: In coda
-- `IN_PROGRESS`: In lavorazione
-- `SUSPENDED`: Sospeso
-- `WAITING_PARTS`: In attesa di pezzi di ricambio
-- `COMPLETED`: Completato
-- `WAITING_APPROVAL`: In attesa di approvazione cliente
-- `DELIVERED`: Consegnato al cliente
+La configurazione attuale è pensata per lo sviluppo. Cambia `JWT_SECRET` e le password (database e utenti di prova), usa HTTPS e configura i backup.
 
-## 🔐 Sicurezza
+## Licenza
 
-- Password hash con bcrypt
-- JWT per autenticazione
-- Sessioni con timeout
-- Barcode univoci per ogni operatore
-- CORS configurato per il frontend
-
-## 📝 Note di Sviluppo
-
-- Interfaccia completamente in italiano
-- UI pulita e minimale
-- Stampa documenti con CSS @media print
-- Barcode generati con JsBarcode
-- Nessuna dipendenza da servizi esterni
-
-## 🧪 Testing
-
-```bash
-# Test connessione database
-curl http://localhost:4000/health
-curl http://localhost:4000/db-test
-
-# Apri Prisma Studio per gestire i dati
-cd server && npx prisma studio
-```
-
-## 📦 Comandi Utili
-
-```bash
-# Docker
-docker-compose up -d          # Avvia in background
-docker-compose down           # Ferma tutto
-docker-compose logs -f        # Vedi log in tempo reale
-docker-compose restart        # Riavvia i servizi
-
-# Database
-npx prisma studio             # UI per gestire i dati
-npx prisma migrate dev        # Applica modifiche schema
-npx prisma db seed            # Inserisci dati di test
-
-# Backend
-npm run dev                   # Avvia server in development
-npm run build                 # Build per produzione
-
-# Frontend
-npm run dev                   # Avvia frontend in development
-npm run build                 # Build per produzione
-```
-
-## 👥 Utenti di Default
-
-Dopo il setup iniziale, crea il primo utente admin tramite Prisma Studio o API.
-
-## 📄 Licenza
-
-Proprietario - Centro Riparazioni
+GNU GPL v3, vedi [LICENSE](LICENSE).

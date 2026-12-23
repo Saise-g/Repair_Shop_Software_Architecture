@@ -5,10 +5,12 @@ export interface User {
   username: string;
   name: string;
   surname: string;
-  role: 'ADMIN' | 'RECEPTIONIST' | 'TECHNICIAN';
   roles: UserRole[];
   role?: UserRole;
   barcode?: string;
+  active?: boolean;
+  createdAt?: string;
+  _count?: { createdTickets: number; assignedTickets: number; notes: number };
 }
 
 export interface Customer {
