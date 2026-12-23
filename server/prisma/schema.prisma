@@ -140,6 +140,7 @@ model TicketStatusChange {
   oldStatus  TicketStatus
   newStatus  TicketStatus
   changedById String
+  station    String?
   changedAt  DateTime     @default(now())
 
   ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)

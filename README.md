@@ -100,6 +100,17 @@ Poi applica la modifica con `docker compose up -d` e ricarica la pagina con Ctrl
 | Database (controllo) | http://localhost:4000/db-test |
 | PostgreSQL | `localhost:5432` |
 
+## Postazioni e notifiche
+
+Al primo accesso ogni browser chiede dove si trova: **Laboratorio**, **Front desk** o nessuna postazione. La scelta si può cambiare dal menu in alto e viene registrata nello storico dei ticket.
+
+- Il laboratorio riceve un avviso per ogni nuovo check-in.
+- Il front desk riceve un avviso quando un ticket diventa **Completato**.
+
+Gli avvisi compaiono nella pagina entro circa 10 secondi, se il sito è aperto con l'accesso effettuato. Le notifiche di sistema del browser richiedono HTTPS o `localhost`: con `http://<IP>` si vedono solo gli avvisi nella pagina.
+
+Dopo aver aggiornato un'installazione esistente, esegui `docker compose exec backend npx prisma db push`.
+
 ## Cancellazione automatica dei dati
 
 Ogni notte alle 3:00 (ora del server; in Docker di norma UTC) il backend **elimina definitivamente i ticket creati da più di due anni**, in qualsiasi stato, con note, storico e file allegati. I clienti restano. Se ti serve conservare lo storico, fai un backup.

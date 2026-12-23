@@ -59,6 +59,32 @@ router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
   }
 });
 
+// Nuovi check-in e dispositivi pronti dopo "since" (per le notifiche)
+router.get('/events', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const now = new Date();
+    const since = new Date(String(req.query.since ?? ''));
+    if (Number.isNaN(since.getTime())) return res.json({ now, events: [] });
+    // 5 secondi di margine; i doppioni vengono scartati dal browser
+    const events = await prisma.ticketStatusChange.findMany({
+      where: { changedAt: { gt: new Date(since.getTime() - 5000) } },
+      include: { ticket: { select: { ticketNumber: true, deviceDescription: true } } },
+      orderBy: { changedAt: 'asc' },
+      take: 50,
+    });
+    res.json({ now, events });
+  } catch (error) {
+    console.error('Errore eventi ticket:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Postazione inviata dal browser
+function stationOf(req: AuthRequest): string | null {
+  const value = req.get('X-Station');
+  return value === 'LAB' || value === 'FRONTDESK' ? value : null;
+}
+
 // Singolo ticket con note
 router.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
@@ -141,6 +167,7 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
         oldStatus: 'QUEUE',
         newStatus: 'QUEUE',
         changedById: req.userId!,
+        station: stationOf(req),
       },
     });
 
@@ -197,6 +224,7 @@ router.patch('/:id/status', authMiddleware, async (req: AuthRequest, res: Respon
         oldStatus,
         newStatus: status,
         changedById: req.userId!,
+        station: stationOf(req),
       },
     });
 

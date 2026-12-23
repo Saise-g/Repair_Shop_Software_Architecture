@@ -217,6 +217,22 @@ export default function LabPage() {
             </div>
           </div>
 
+          {/* Storico stati e postazione */}
+          <div className="bg-white rounded-lg shadow p-6">
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">Storico</h2>
+            <ul className="space-y-2 text-sm">
+              {(ticket.statusChanges ?? []).map((c) => (
+                <li key={c.id}>
+                  <div className="font-medium">{getStatusLabel(c.newStatus)}</div>
+                  <div className="text-gray-500">
+                    {new Date(c.changedAt).toLocaleString('it-IT')}
+                    {c.station && ` · ${c.station === 'LAB' ? 'Laboratorio' : 'Front desk'}`}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
           {/* Azioni */}
           <div className="bg-white rounded-lg shadow p-6">
             <div className="space-y-2">

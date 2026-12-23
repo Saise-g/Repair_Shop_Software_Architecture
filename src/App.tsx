@@ -9,6 +9,7 @@ import UsersPage from './pages/UsersPage';
 import CustomersPage from './pages/CustomersPage';
 import SettingsPage from './pages/SettingsPage';
 import { settingsApi } from './services/api';
+import StationControl from './components/Station';
 import type { User } from './types';
 
 function rolesOf(user: User): string[] {
@@ -102,6 +103,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                   <button onClick={() => navigate('/impostazioni')} className={navClass('/impostazioni')}>Impostazioni</button>
                 </>
               )}
+              <StationControl />
               <div className="flex items-center gap-3 pl-4 border-l border-gray-200">
                 <div className="text-sm text-right">
                   <div className="font-medium text-gray-900">{user.name} {user.surname}</div>

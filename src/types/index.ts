@@ -51,6 +51,7 @@ export interface Ticket {
   category: Category;
   createdBy: User;
   assignedTo?: User;
+  statusChanges?: { id: string; newStatus: TicketStatus; changedAt: string; station?: string | null }[];
 }
 
 export interface TicketNote {

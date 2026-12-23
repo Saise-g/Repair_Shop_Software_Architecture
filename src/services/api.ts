@@ -16,6 +16,8 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  const station = localStorage.getItem('station');
+  if (station) config.headers['X-Station'] = station;
   return config;
 });
 

@@ -122,7 +122,7 @@ export default function DashboardPage() {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {activeTickets.slice(0, 10).map((ticket) => (
+              {tickets.slice(0, 20).map((ticket) => (
                 <tr
                   key={ticket.id}
                   className="hover:bg-gray-50 cursor-pointer"
@@ -149,9 +149,9 @@ export default function DashboardPage() {
               ))}
             </tbody>
           </table>
-          {activeTickets.length === 0 && (
+          {tickets.length === 0 && (
             <div className="text-center py-12 text-gray-500">
-              Nessun ticket attivo
+              Nessun ticket
             </div>
           )}
         </div>
