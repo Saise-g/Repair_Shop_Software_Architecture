@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { Router, Response } from 'express';
 import { TicketStatus, Prisma } from '@prisma/client';
-import { AuthRequest, authMiddleware, requireAdmin } from '../middleware/auth.js';
+import { AuthRequest, authMiddleware, eventsAuth, stationToken, requireAdmin } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -63,8 +63,12 @@ router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
   }
 });
 
+router.get('/station-token', authMiddleware, (req: AuthRequest, res: Response) => {
+  res.json({ token: stationToken(req.userId!) });
+});
+
 // Nuovi check-in e dispositivi pronti dopo "since" (per le notifiche)
-router.get('/events', authMiddleware, async (req: AuthRequest, res: Response) => {
+router.get('/events', eventsAuth, async (req: AuthRequest, res: Response) => {
   try {
     const now = new Date();
     const since = new Date(String(req.query.since ?? ''));

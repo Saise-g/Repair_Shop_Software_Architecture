@@ -20,7 +20,7 @@ router.post('/login', async (req: AuthRequest, res: Response) => {
     if (!user || !user.active) return res.status(401).json({ error: 'Credenziali non valide' });
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) return res.status(401).json({ error: 'Credenziali non valide' });
-    res.json({ token: generateToken(user.id, user.roles), user: publicUser(user) });
+    res.json({ token: generateToken(user.id, user.roles, req.get('X-Station') === 'NONE' ? '30d' : '8h'), user: publicUser(user) });
   } catch (e) { console.error('Errore login:', e); res.status(500).json({ error: 'Errore del server' }); }
 });
 
@@ -30,7 +30,7 @@ router.post('/login/barcode', async (req: AuthRequest, res: Response) => {
     if (!barcode) return res.status(400).json({ error: 'Barcode obbligatorio' });
     const user = await prisma.user.findUnique({ where: { barcode: String(barcode).trim().toUpperCase() } });
     if (!user || !user.active) return res.status(401).json({ error: 'Barcode non valido' });
-    res.json({ token: generateToken(user.id, user.roles), user: publicUser(user) });
+    res.json({ token: generateToken(user.id, user.roles, req.get('X-Station') === 'NONE' ? '30d' : '8h'), user: publicUser(user) });
   } catch (e) { console.error('Errore login barcode:', e); res.status(500).json({ error: 'Errore del server' }); }
 });
 

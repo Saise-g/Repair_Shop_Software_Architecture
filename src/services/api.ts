@@ -25,7 +25,7 @@ export const mediaApi = {
 // Aggiungi token JWT a ogni richiesta
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
-  if (token) {
+  if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   const station = localStorage.getItem('station');
@@ -39,7 +39,7 @@ api.interceptors.response.use(
   (error) => {
     // Un 401 dal login è una password errata: non ricaricare la pagina
     const isLogin = error.config?.url?.startsWith('/api/auth/login');
-    if (error.response?.status === 401 && !isLogin) {
+    if (error.response?.status === 401 && !isLogin && error.config?.url !== '/api/tickets/events') {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       window.location.href = '/login';

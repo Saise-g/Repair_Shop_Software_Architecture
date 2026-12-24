@@ -1,3 +1,5 @@
+import StationControl from '../components/Station';
+import { touch } from '../services/session';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authApi } from '../services/api';
@@ -20,6 +22,7 @@ export default function LoginPage() {
       const response = await authApi.login({ username, password });
       localStorage.setItem('token', response.token);
       localStorage.setItem('user', JSON.stringify(response.user));
+      touch();
       navigate('/');
     } catch (err: any) {
       setError(err.response?.data?.error || 'Credenziali non valide');
@@ -37,6 +40,7 @@ export default function LoginPage() {
       const response = await authApi.loginWithBarcode(barcode);
       localStorage.setItem('token', response.token);
       localStorage.setItem('user', JSON.stringify(response.user));
+      touch();
       navigate('/');
     } catch (err: any) {
       setError(err.response?.data?.error || 'Barcode non valido');
@@ -148,6 +152,7 @@ export default function LoginPage() {
           </form>
         )}
       </div>
+      <StationControl loginScreen />
     </div>
   );
 }

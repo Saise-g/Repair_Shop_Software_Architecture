@@ -10,6 +10,8 @@ import CustomersPage from './pages/CustomersPage';
 import SettingsPage from './pages/SettingsPage';
 import api, { settingsApi } from './services/api';
 import Avatar from './components/Avatar';
+import IdleLogout from './components/IdleLogout';
+import { endSession, isStationPc, remaining } from './services/session';
 import StationControl from './components/Station';
 import type { User } from './types';
 
@@ -43,6 +45,8 @@ function useShopSettings() {
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
+  // Riaprendo il browser di una postazione dopo oltre 30 secondi serve un nuovo accesso
+  if (isStationPc() && remaining() <= 0) endSession();
   const token = localStorage.getItem('token');
   const user = localStorage.getItem('user');
 
@@ -130,6 +134,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <header className="flex h-16 items-center gap-4 border-b border-gray-200 bg-white px-6">
           <div className="min-w-0 flex-1"><GlobalSearch /></div>
           <StationControl />
+          <IdleLogout />
         </header>
 
         {/* Main Content */}

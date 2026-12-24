@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { touch } from '../services/session';
 
 export type Station = 'LAB' | 'FRONTDESK' | 'NONE';
 export const STATION_LABEL: Record<Station, string> = { LAB: 'Laboratorio', FRONTDESK: 'Front desk', NONE: 'Nessuna postazione' };
@@ -19,7 +20,7 @@ let since: string | undefined;
 const seen = new Set<string>();
 
 // Scelta della postazione (salvata nel browser) e notifiche dei ticket
-export default function StationControl() {
+export default function StationControl({ loginScreen = false }: { loginScreen?: boolean }) {
   const navigate = useNavigate();
   const [station, setStation] = useState<Station | null>(readStation);
   const [choosing, setChoosing] = useState(false);
@@ -29,20 +30,29 @@ export default function StationControl() {
     localStorage.setItem(KEY, s);
     setStation(s);
     setChoosing(false);
+    touch();
+    if (s === 'NONE') localStorage.removeItem('stationToken');
     if (s !== 'NONE' && 'Notification' in window && Notification.permission === 'default') {
       void Notification.requestPermission();
     }
   };
 
   const show = useCallback((e: Event, title: string) => {
-    const body = `#${e.ticket.ticketNumber} · ${e.ticket.deviceDescription}`;
+    // Sulla schermata di accesso si mostra solo il numero del ticket
+    const body = loginScreen ? `#${e.ticket.ticketNumber}` : `#${e.ticket.ticketNumber} · ${e.ticket.deviceDescription}`;
     setToasts((t) => [...t, { id: e.id, title, body, ticketId: e.ticketId }]);
     // Le notifiche di sistema funzionano solo con HTTPS o su localhost
     if ('Notification' in window && Notification.permission === 'granted') {
       const n = new Notification(title, { body, tag: e.id });
-      n.onclick = () => { window.focus(); navigate(`/lab/${e.ticketId}`); n.close(); };
+      n.onclick = () => { window.focus(); if (!loginScreen) navigate(`/lab/${e.ticketId}`); n.close(); };
     }
-  }, [navigate]);
+  }, [navigate, loginScreen]);
+
+  // Permette di ricevere gli avvisi anche dopo il logout automatico
+  useEffect(() => {
+    if (loginScreen || (station !== 'LAB' && station !== 'FRONTDESK')) return;
+    api.get('/api/tickets/station-token').then(({ data }) => localStorage.setItem('stationToken', data.token)).catch(() => {});
+  }, [station, loginScreen]);
 
   useEffect(() => {
     if (station !== 'LAB' && station !== 'FRONTDESK') return;
@@ -51,7 +61,9 @@ export default function StationControl() {
       if (busy) return;
       busy = true;
       try {
-        const { data } = await api.get('/api/tickets/events', { params: { since } });
+        const token = localStorage.getItem('token') || localStorage.getItem('stationToken');
+        if (!token) return;
+        const { data } = await api.get('/api/tickets/events', { params: { since }, headers: { Authorization: `Bearer ${token}` } });
         since = data.now;
         for (const e of data.events as Event[]) {
           if (seen.has(e.id)) continue;
@@ -72,10 +84,12 @@ export default function StationControl() {
 
   return (
     <>
-      <button onClick={() => setChoosing(true)} className="text-xs font-semibold text-cyan-700">
-        {station ? STATION_LABEL[station] : 'Postazione'}
-      </button>
-      {(station === null || choosing) && (
+      {!loginScreen && (
+        <button onClick={() => setChoosing(true)} className="text-xs font-semibold text-cyan-700">
+          {station ? STATION_LABEL[station] : 'Postazione'}
+        </button>
+      )}
+      {!loginScreen && (station === null || choosing) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm space-y-3 rounded-lg bg-white p-6 shadow-xl">
             <h2 className="text-lg font-bold text-gray-900">Dove si trova questo computer?</h2>
@@ -94,7 +108,7 @@ export default function StationControl() {
             <div className="text-sm font-bold text-gray-900">{t.title}</div>
             <div className="truncate text-xs text-gray-600">{t.body}</div>
             <div className="mt-2 flex gap-3 text-xs font-semibold">
-              <button onClick={() => { close(t.id); navigate(`/lab/${t.ticketId}`); }} className="text-cyan-700">Apri</button>
+              {!loginScreen && <button onClick={() => { close(t.id); navigate(`/lab/${t.ticketId}`); }} className="text-cyan-700">Apri</button>}
               <button onClick={() => close(t.id)} className="text-gray-500">Chiudi</button>
             </div>
           </div>
