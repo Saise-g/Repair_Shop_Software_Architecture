@@ -108,19 +108,21 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
         </>
       ) : (
         <>
-          <Title n={3}>Condizioni di accettazione</Title>
-          <ol className="ml-4 list-decimal space-y-0.5">
-            <li>Il cliente dichiara di essere il legittimo proprietario del dispositivo o di essere delegato alla sua consegna, e che i dati indicati sono veritieri.</li>
-            <li>L'accettazione non garantisce la riparabilita del dispositivo: la fattibilita sara valutata dal tecnico.</li>
+          <Title n={3}>Condizioni di accettazione e riparazione</Title>
+          <ol className="ml-4 list-decimal space-y-0.5 text-[9pt] leading-snug">
+            <li><strong>Incarico.</strong> Il cliente dichiara di essere il proprietario del dispositivo, o di essere delegato a consegnarlo, e affida a {SHOP.name} la diagnosi e la riparazione descritte in questo modulo.</li>
+            <li><strong>Custodia e laboratori esterni.</strong> Il centro custodisce il dispositivo con la diligenza richiesta dalla legge (art. 1768 c.c.). Se necessario può affidarlo a un laboratorio esterno; eventuali spese di spedizione a carico del cliente sono comunicate e accettate prima dell'invio.</li>
+            <li><strong>Preventivo e importi.</strong> La riparabilità non è garantita. {ticket.quoteCents != null && 'Il preventivo iniziale è indicativo e può variare. '}Ogni intervento a pagamento ulteriore è eseguito solo dopo approvazione del cliente. Gli importi sono IVA inclusa. Questo modulo non ha valore fiscale.</li>
             {!!ticket.diagnosisCents && (
-              <li><strong>Il cliente accetta di pagare il costo di diagnosi di {euro(ticket.diagnosisCents)}, anche se non autorizza la riparazione o il dispositivo risulta non riparabile.</strong></li>
+              <li><strong>Diagnosi: il cliente accetta di pagare il costo di {euro(ticket.diagnosisCents)}, anche se non autorizza la riparazione o il dispositivo risulta non riparabile.</strong></li>
             )}
-            {ticket.quoteCents != null && <li>Il preventivo iniziale e indicativo e potrebbe variare in seguito.</li>}
-            <li>Ogni intervento a pagamento ulteriore rispetto al preventivo iniziale sara eseguito solo dopo approvazione del nuovo preventivo comunicato al cliente.</li>
-            <li><strong>Il cliente e informato che il centro non risponde della perdita di dati: e sua responsabilita effettuare una copia di backup prima della consegna.</strong></li>
-            <li>Il cliente autorizza l'accesso ai dati del dispositivo nei soli limiti necessari alla diagnosi e alla riparazione.</li>
-            <li>Il dispositivo non ritirato entro {SHOP.custodyDays} giorni dalla comunicazione di fine lavorazione potra essere soggetto a spese di custodia.</li>
-            <li>La garanzia copre esclusivamente i componenti sostituiti e la lavorazione eseguita; sono esclusi danni da urti, liquidi, manomissioni o uso improprio.</li>
+            <li><strong>Consegna del dispositivo.</strong> Prima della consegna il cliente rimuove SIM, schede di memoria e accessori non necessari ed effettua una copia di backup. <strong>Il centro non risponde della perdita di dati, salvo dolo o colpa grave.</strong></li>
+            <li><strong>Codici di sblocco.</strong> Il cliente disattiva il blocco o comunica i codici necessari ai test. In mancanza, il centro potrebbe non riuscire a verificare tutte le funzioni prima e dopo l'intervento. L'accesso ai dati è limitato a quanto serve per diagnosi e riparazione.</li>
+            <li><strong>Impermeabilità.</strong> Dopo l'apertura o la riparazione, la resistenza ad acqua e polvere dichiarata dal produttore non è garantita.</li>
+            <li><strong>Fotografie.</strong> Il centro può fotografare il dispositivo per documentarne le condizioni e le fasi della riparazione. Le immagini non sono diffuse a terzi.</li>
+            <li><strong>Ricambi.</strong> Possono essere usati ricambi originali o compatibili (OEM) di qualità adeguata. Il cliente autorizza l'uso di ricambi compatibili ed è informato che l'intervento di un centro non autorizzato, o tali ricambi, possono far decadere la garanzia del produttore.</li>
+            <li><strong>Garanzia sull'intervento.</strong> Riparazioni da listino: 12 mesi; sostituzione batteria: 6 mesi; pulizia da ossidazione e saldature: 45 giorni; interventi fuori listino: 3 mesi. Copre il lavoro eseguito e i ricambi installati, con esclusione di danni accidentali, liquidi, software, usura, manomissioni o interventi di terzi. Serve la prova di pagamento. Restano salvi i diritti e le garanzie previsti dalla legge.</li>
+            <li><strong>Pagamento e mancato ritiro.</strong> Il cliente paga gli interventi approvati ed eseguiti. Trascorsi {SHOP.custodyDays} giorni dall'avviso di fine lavorazione o dalla richiesta di ritiro, possono essere addebitate le spese di custodia preventivamente comunicate. Restano salvi il recupero del credito, il diritto di ritenzione e la gestione del bene non ritirato secondo legge.</li>
           </ol>
           <Title n={4}>Informativa privacy - Reg. UE 2016/679</Title>
           <p className="text-[9.5pt] leading-snug">
@@ -132,12 +134,10 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
             e puo proporre reclamo al Garante per la protezione dei dati personali.
             Il conferimento dei dati e necessario per erogare il servizio; il rifiuto comporta l'impossibilita di procedere.
           </p>
-          {!!ticket.diagnosisCents && (
-            <div className="avoid-break mt-4">
-              <p>Approvo specificamente la clausola sul pagamento del costo di diagnosi (artt. 1341 e 1342 c.c.).</p>
-              <div className="mt-8 w-64 border-t border-black pt-1 text-[9pt]">Firma del cliente</div>
-            </div>
-          )}
+          <div className="avoid-break mt-4">
+            <p className="text-[9pt]">Ai sensi degli artt. 1341 e 1342 c.c. approvo specificamente le clausole: {!!ticket.diagnosisCents && 'Diagnosi; '}Consegna del dispositivo (perdita di dati); Ricambi; Garanzia sull'intervento; Pagamento e mancato ritiro.</p>
+            <div className="mt-8 w-64 border-t border-black pt-1 text-[9pt]">Firma del cliente</div>
+          </div>
           <div className="mt-2 space-y-1">
             <div><CheckBox />Ho letto le condizioni di accettazione e l'informativa privacy <span className="text-[9pt]">(necessario)</span></div>
             <div><CheckBox />Acconsento a essere contattato per comunicazioni commerciali <span className="text-[9pt]">(facoltativo)</span></div>
