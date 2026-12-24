@@ -1,7 +1,10 @@
 import { prisma } from '../prisma.js';
+import { logAction } from '../log.js';
+import fs from 'fs';
+import path from 'path';
 import { Router, Response } from 'express';
 import { TicketStatus, Prisma } from '@prisma/client';
-import { AuthRequest, authMiddleware } from '../middleware/auth.js';
+import { AuthRequest, authMiddleware, requireAdmin } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -110,7 +113,9 @@ router.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
         },
         statusChanges: {
           orderBy: { changedAt: 'desc' },
+          include: { changedBy: { select: { name: true, surname: true, username: true } } },
         },
+        logs: { orderBy: { createdAt: 'desc' } },
         previousTicket: {
           include: { notes: { orderBy: { createdAt: 'desc' } } },
         },
@@ -283,6 +288,7 @@ router.post('/:id/notes', authMiddleware, async (req: AuthRequest, res: Response
       },
     });
 
+    await logAction(req.params.id, req.userId!, `Nota ${note.isInternal ? 'interna' : 'per il cliente'} aggiunta: ${note.content}`);
     res.status(201).json(note);
   } catch (error) {
     console.error('Errore aggiunta nota:', error);
@@ -299,6 +305,7 @@ router.delete('/:id/notes/:noteId', authMiddleware, async (req: AuthRequest, res
       return res.status(403).json({ error: "Solo l'autore o un admin può eliminare la nota" });
     }
     await prisma.ticketNote.delete({ where: { id: note.id } });
+    await logAction(req.params.id, req.userId!, `Nota ${note.isInternal ? 'interna' : 'per il cliente'} eliminata: ${note.content}`);
     res.json({ message: 'Nota eliminata' });
   } catch (error) {
     console.error('Errore eliminazione nota:', error);
@@ -314,10 +321,22 @@ router.patch('/:id/work', authMiddleware, async (req: AuthRequest, res: Response
       typeof i?.name === 'string' && i.name.trim() && i.name.length <= 200 &&
       Number.isInteger(i.cents) && i.cents >= 0 && i.cents <= 10_000_000);
     if (!valid) return res.status(400).json({ error: 'Ogni voce deve avere una descrizione e un prezzo valido' });
-    await prisma.ticket.update({
-      where: { id: req.params.id },
-      data: { workItems: items.map((i: any) => ({ name: i.name.trim(), cents: i.cents })) },
-    });
+    const before = await prisma.ticket.findUnique({ where: { id: req.params.id }, select: { workItems: true } });
+    if (!before) return res.status(404).json({ error: 'Ticket non trovato' });
+    const next: { name: string; cents: number }[] = items.map((i: any) => ({ name: i.name.trim(), cents: i.cents }));
+    await prisma.ticket.update({ where: { id: req.params.id }, data: { workItems: next } });
+
+    // Confronta le voci per elencare aggiunte e rimozioni (una modifica vale come entrambe)
+    const label = (i: { name: string; cents: number }) => `${i.name} (${(i.cents / 100).toFixed(2)} €)`;
+    const removed = ((before.workItems ?? []) as { name: string; cents: number }[]).map(label);
+    const added: string[] = [];
+    for (const item of next.map(label)) {
+      const at = removed.indexOf(item);
+      if (at >= 0) removed.splice(at, 1);
+      else added.push(item);
+    }
+    for (const item of added) await logAction(req.params.id, req.userId!, `Lavorazione aggiunta: ${item}`);
+    for (const item of removed) await logAction(req.params.id, req.userId!, `Lavorazione rimossa: ${item}`);
     res.json({ message: 'Salvato' });
   } catch (error) {
     console.error('Errore lavorazioni:', error);
@@ -342,10 +361,49 @@ router.patch('/:id/assign', authMiddleware, async (req: AuthRequest, res: Respon
       },
     });
 
+    await logAction(req.params.id, req.userId!, 'Assegnazione del tecnico modificata');
     res.json(ticket);
   } catch (error) {
     console.error('Errore assegnazione ticket:', error);
     res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Data di accettazione (solo admin)
+router.patch('/:id/date', authMiddleware, requireAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    const date = new Date(String(req.body.createdAt));
+    // La pulizia notturna elimina i ticket oltre i due anni: una data più vecchia li cancellerebbe
+    const limit = new Date();
+    limit.setFullYear(limit.getFullYear() - 2);
+    if (Number.isNaN(date.getTime()) || date > new Date() || date <= limit) {
+      return res.status(400).json({ error: 'La data non può essere futura né più vecchia di due anni' });
+    }
+    const ticket = await prisma.ticket.findUnique({ where: { id: req.params.id } });
+    if (!ticket) return res.status(404).json({ error: 'Ticket non trovato' });
+    await prisma.ticket.update({ where: { id: ticket.id }, data: { createdAt: date } });
+    const format = (d: Date) => d.toLocaleString('it-IT', { timeZone: 'Europe/Rome' });
+    await logAction(ticket.id, req.userId!, `Data di accettazione modificata da ${format(ticket.createdAt)} a ${format(date)}`);
+    res.json({ message: 'Data aggiornata' });
+  } catch (error) {
+    console.error('Errore modifica data:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Eliminazione definitiva (solo admin)
+router.delete('/:id', authMiddleware, requireAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    const ticket = await prisma.ticket.findUnique({ where: { id: req.params.id }, include: { media: true } });
+    if (!ticket) return res.status(404).json({ error: 'Ticket non trovato' });
+    await prisma.ticket.delete({ where: { id: ticket.id } });
+    for (const media of ticket.media) {
+      fs.rmSync(path.join(process.cwd(), 'uploads', media.filename), { force: true });
+    }
+    res.json({ message: 'Ticket eliminato' });
+  } catch (error) {
+    console.error('Errore eliminazione ticket:', error);
+    res.status(500).json({ error: 'Eliminazione non riuscita' });
   }
 });
 

@@ -77,6 +77,7 @@ model Ticket {
   previousTicketId    String?
   previousTicket      Ticket?      @relation("Followup", fields: [previousTicketId], references: [id], onDelete: SetNull)
   followups           Ticket[]     @relation("Followup")
+  logs                TicketLog[]
   quoteItems          Json?
   createdById         String
   assignedToId        String?
@@ -177,4 +178,16 @@ model ShopSettings {
   logoBase64   String?  @db.Text
   priceList    Json     @default("[]")
   updatedAt    DateTime @updatedAt
+}
+
+model TicketLog {
+  id        String   @id @default(uuid())
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  userLabel String
+  action    String   @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([ticketId])
+  @@map("ticket_logs")
 }

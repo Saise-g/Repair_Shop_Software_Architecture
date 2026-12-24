@@ -4,7 +4,7 @@ import { canDelete } from '../services/me';
 import type { Media } from '../types';
 
 // Foto e video di lavorazione; la prima foto fa da anteprima in Dashboard
-export default function Photos({ ticketId, readOnly = false }: { ticketId: string; readOnly?: boolean }) {
+export default function Photos({ ticketId, readOnly = false, onChanged }: { ticketId: string; readOnly?: boolean; onChanged?: () => void }) {
   const [items, setItems] = useState<Media[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -14,14 +14,14 @@ export default function Photos({ ticketId, readOnly = false }: { ticketId: strin
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
     setBusy(true);
-    try { await mediaApi.upload(ticketId, Array.from(files)); await load(); }
+    try { await mediaApi.upload(ticketId, Array.from(files)); await load(); onChanged?.(); }
     catch { window.alert('Caricamento non riuscito. Sono ammessi JPG, PNG, GIF, WEBP e video (max 10 file, 100 MB ciascuno).'); }
     finally { setBusy(false); }
   };
 
   const remove = async (id: string) => {
     if (!window.confirm('Eliminare questo file?')) return;
-    try { await mediaApi.remove(id); await load(); }
+    try { await mediaApi.remove(id); await load(); onChanged?.(); }
     catch { window.alert('Eliminazione non riuscita'); }
   };
 

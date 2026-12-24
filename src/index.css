@@ -27,7 +27,7 @@
 
 #print-document { display: none; }
 @media print {
-  @page { size: A4; margin: 14mm; }
+  @page { size: A4; margin: 10mm; }
   #root { display: none !important; }
   #print-document { display: block !important; }
   html, body { background: #fff !important; }
@@ -77,3 +77,14 @@
 
 #badge-document { display: none; }
 @media print { #badge-document { display: block; color: #000; } }
+
+/* Accettazione su un solo foglio A4 */
+@media print {
+  #print-document .terms { font-size: 7pt; line-height: 1.2; }
+  #print-document.compact { font-size: 9pt; line-height: 1.25; }
+  #print-document.compact h2 { font-size: 9pt; margin-top: 6px; }
+  #print-document.compact img { height: 44px; }
+  #print-document.compact .mt-8 { margin-top: 14px; }
+  #print-document.compact .mt-4 { margin-top: 6px; }
+  #print-document.compact .h-14 { height: 30px; }
+}

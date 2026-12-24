@@ -1,4 +1,5 @@
 import { prisma } from '../prisma.js';
+import { logAction } from '../log.js';
 import { Router, Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -46,6 +47,7 @@ router.post('/upload/:ticketId', authMiddleware, upload.array('files', 10), asyn
       });
 
       mediaRecords.push(media);
+      await logAction(ticketId, req.userId!, `File caricato: ${file.originalname}`);
     }
 
     res.status(201).json(mediaRecords);
@@ -105,6 +107,7 @@ router.delete('/:id', authMiddleware, async (req: AuthRequest, res: Response) =>
       where: { id },
     });
 
+    await logAction(media.ticketId, req.userId!, `File eliminato: ${media.originalName}`);
     res.json({ message: 'Media eliminato' });
   } catch (error) {
     console.error('Errore eliminazione media:', error);

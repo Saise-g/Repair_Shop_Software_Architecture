@@ -60,7 +60,8 @@ export interface Ticket {
   notes?: TicketNote[];
   media?: { filename: string }[];
   quoteItems?: { name: string; cents: number }[] | null;
-  statusChanges?: { id: string; newStatus: TicketStatus; changedAt: string; station?: string | null }[];
+  statusChanges?: { id: string; newStatus: TicketStatus; oldStatus: TicketStatus; changedAt: string; station?: string | null; changedBy?: { name: string; surname: string; username: string } }[];
+  logs?: { id: string; userLabel: string; action: string; createdAt: string }[];
 }
 
 export interface TicketNote {

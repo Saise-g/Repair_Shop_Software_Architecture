@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import PrintDocument from '../components/PrintDocument';
 import Photos from '../components/Photos';
 import WorkItems from '../components/WorkItems';
+import AdminTicket from '../components/AdminTicket';
 import NotesPanel from '../components/NotesPanel';
 import { euro } from '../constants/money';
 import { STATUS_LABEL, STATUS_COLOR, STATUSES } from '../constants/status';
@@ -165,7 +166,7 @@ export default function LabPage() {
 
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">Foto di lavorazione</h2>
-            <Photos key={ticket.id} ticketId={ticket.id} />
+            <Photos key={ticket.id} ticketId={ticket.id} onChanged={loadTicket} />
           </div>
 
           {ticket.previousTicket && (
@@ -180,7 +181,7 @@ export default function LabPage() {
             </div>
           )}
 
-          <NotesPanel ticketId={ticket.id} notes={notes} onNoteAdded={handleNoteAdded} onNoteDeleted={(noteId) => setNotes((prev) => prev.filter((n) => n.id !== noteId))} />        </div>
+          <NotesPanel ticketId={ticket.id} notes={notes} onNoteAdded={(note) => { handleNoteAdded(note); void loadTicket(); }} onNoteDeleted={(noteId) => { setNotes((prev) => prev.filter((n) => n.id !== noteId)); void loadTicket(); }} />        </div>
 
         {/* Colonna Destra: Stato */}
         <div className="space-y-6">
@@ -242,21 +243,29 @@ export default function LabPage() {
             </div>
           </div>
 
-          {/* Storico stati e postazione */}
+          {/* Storico: cambi di stato e modifiche, con l'account che le ha fatte */}
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">Storico</h2>
-            <ul className="space-y-2 text-sm">
-              {(ticket.statusChanges ?? []).map((c) => (
-                <li key={c.id}>
-                  <div className="font-medium">{STATUS_LABEL[c.newStatus]}</div>
-                  <div className="text-gray-500">
-                    {new Date(c.changedAt).toLocaleString('it-IT')}
-                    {c.station && ` · ${c.station === 'LAB' ? 'Laboratorio' : 'Front desk'}`}
-                  </div>
+            <ul className="max-h-96 space-y-3 overflow-y-auto text-sm">
+              {[
+                ...(ticket.statusChanges ?? []).map((c) => ({
+                  id: c.id, at: c.changedAt,
+                  text: `${c.oldStatus === c.newStatus ? 'Ticket creato' : 'Stato'}: ${STATUS_LABEL[c.newStatus]}${c.station ? ` · ${c.station === 'LAB' ? 'Laboratorio' : 'Front desk'}` : ''}`,
+                  who: c.changedBy ? `${c.changedBy.name} ${c.changedBy.surname} (@${c.changedBy.username})` : '',
+                })),
+                ...(ticket.logs ?? []).map((x) => ({ id: x.id, at: x.createdAt, text: x.action, who: x.userLabel })),
+              ].sort((a, b) => b.at.localeCompare(a.at)).map((h) => (
+                <li key={h.id}>
+                  <div className="font-medium whitespace-pre-wrap break-words">{h.text}</div>
+                  <div className="text-gray-500">{new Date(h.at).toLocaleString('it-IT')} · {h.who}</div>
                 </li>
               ))}
             </ul>
           </div>
+
+          {(JSON.parse(localStorage.getItem('user') || '{}').roles ?? []).includes('ADMIN') && (
+            <AdminTicket key={`admin-${ticket.id}-${ticket.createdAt}`} ticket={ticket} onSaved={loadTicket} />
+          )}
 
           {/* Azioni */}
           <div className="bg-white rounded-lg shadow p-6">

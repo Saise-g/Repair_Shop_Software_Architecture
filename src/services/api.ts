@@ -133,6 +133,14 @@ export const ticketsApi = {
     await api.patch(`/api/tickets/${ticketId}/work`, { items });
   },
 
+  setDate: async (id: string, createdAt: string) => {
+    await api.patch(`/api/tickets/${id}/date`, { createdAt });
+  },
+
+  remove: async (id: string) => {
+    await api.delete(`/api/tickets/${id}`);
+  },
+
   removeNote: async (ticketId: string, noteId: string) => {
     await api.delete(`/api/tickets/${ticketId}/notes/${noteId}`);
   },

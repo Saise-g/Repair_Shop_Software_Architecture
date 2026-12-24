@@ -48,7 +48,7 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
   const logoSrc = SHOP.logoBase64 || SHOP.logoUrl || null;
 
   return (
-    <div id="print-document" className="bg-white text-black">
+    <div id="print-document" className={`bg-white text-black ${isCheckout ? '' : 'compact'}`}>
       {logoSrc && <div className="mb-3 flex justify-center"><img src={logoSrc} alt="" className="h-20 w-auto max-w-[240px] object-contain" /></div>}
       <div className="flex items-start justify-between border-b-2 border-black pb-2">
         <div>
@@ -81,7 +81,7 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
 
       {ticket.quoteCents != null && (
         <div className="mt-2">
-          {(ticket.quoteItems ?? []).map((i) => <div key={i.name}>{i.name}: {euro(i.cents)}</div>)}
+          {!!ticket.quoteItems?.length && <div>{ticket.quoteItems.map((i) => `${i.name}: ${euro(i.cents)}`).join(' · ')}</div>}
           <div className="font-bold">Preventivo iniziale: {euro(ticket.quoteCents)}</div>
           {!!ticket.diagnosisCents && <div className="font-bold">Costo di diagnosi: {euro(ticket.diagnosisCents)}</div>}
         </div>
@@ -109,7 +109,7 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
       ) : (
         <>
           <Title n={3}>Condizioni di accettazione e riparazione</Title>
-          <ol className="ml-4 list-decimal space-y-0.5 text-[9pt] leading-snug">
+          <ol className="ml-4 list-decimal space-y-0.5 terms leading-snug">
             <li><strong>Incarico.</strong> Il cliente dichiara di essere il proprietario del dispositivo, o di essere delegato a consegnarlo, e affida a {SHOP.name} la diagnosi e la riparazione descritte in questo modulo.</li>
             <li><strong>Custodia e laboratori esterni.</strong> Il centro custodisce il dispositivo con la diligenza richiesta dalla legge (art. 1768 c.c.). Se necessario può affidarlo a un laboratorio esterno; eventuali spese di spedizione a carico del cliente sono comunicate e accettate prima dell'invio.</li>
             <li><strong>Preventivo e importi.</strong> La riparabilità non è garantita. {ticket.quoteCents != null && 'Il preventivo iniziale è indicativo e può variare. '}Ogni intervento a pagamento ulteriore è eseguito solo dopo approvazione del cliente. Gli importi sono IVA inclusa. Questo modulo non ha valore fiscale.</li>
@@ -125,7 +125,7 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
             <li><strong>Pagamento e mancato ritiro.</strong> Il cliente paga gli interventi approvati ed eseguiti. Trascorsi {SHOP.custodyDays} giorni dall'avviso di fine lavorazione o dalla richiesta di ritiro, possono essere addebitate le spese di custodia preventivamente comunicate. Restano salvi il recupero del credito, il diritto di ritenzione e la gestione del bene non ritirato secondo legge.</li>
           </ol>
           <Title n={4}>Informativa privacy - Reg. UE 2016/679</Title>
-          <p className="text-[9.5pt] leading-snug">
+          <p className="terms leading-snug">
             <strong>Titolare del trattamento:</strong> {SHOP.name}, {SHOP.address}, email {SHOP.email}.
             I dati sono trattati per gestire l'accettazione, la riparazione, le comunicazioni relative al ticket e gli adempimenti amministrativi e fiscali.
             Base giuridica: esecuzione del contratto (art. 6.1.b) e obblighi di legge (art. 6.1.c).
