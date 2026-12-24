@@ -144,6 +144,9 @@ export const usersApi = {
     const response = await api.delete(`/api/users/${id}`);
     return response.data;
   },
+  purge: async (id: string) => {
+    await api.delete(`/api/users/${id}/permanent`);
+  },
   restore: async (id: string) => {
     const response = await api.post(`/api/users/${id}/restore`, {});
     return response.data;

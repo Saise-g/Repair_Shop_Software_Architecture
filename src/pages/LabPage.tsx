@@ -41,7 +41,8 @@ export default function LabPage() {
 
   const handleStatusChange = async (newStatus: TicketStatus) => {
     if (!ticket) return;
-    
+    if (!window.confirm(`Cambiare lo stato del ticket #${ticket.ticketNumber} da «${STATUS_LABEL[ticket.status]}» a «${STATUS_LABEL[newStatus]}»?`)) return;
+
     try {
       await ticketsApi.updateStatus(ticket.id, newStatus);
       await loadTicket();

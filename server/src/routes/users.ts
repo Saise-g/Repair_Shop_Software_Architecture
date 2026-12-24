@@ -63,7 +63,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     const q = String(req.query.q ?? '').trim();
     const role = String(req.query.role ?? '').trim();
     const status = String(req.query.status ?? 'all').trim();
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { deletedAt: null };
     if (q) where.OR = [
       { name: { contains: q, mode: 'insensitive' } },
       { surname: { contains: q, mode: 'insensitive' } },
@@ -108,7 +108,7 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
   if (!parsed.success) return res.status(400).json({ error: firstIssue(parsed.error) });
   try {
     const target = await prisma.user.findUnique({ where: { id: req.params.id } });
-    if (!target) return res.status(404).json({ error: 'Account non trovato' });
+    if (!target || target.deletedAt) return res.status(404).json({ error: 'Account non trovato' });
     const data = parsed.data;
     const nextRoles = data.roles ?? target.roles;
     const nextActive = data.active ?? target.active;
@@ -140,7 +140,7 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
 router.delete('/:id', async (req: AuthRequest, res: Response) => {
   try {
     const target = await prisma.user.findUnique({ where: { id: req.params.id } });
-    if (!target) return res.status(404).json({ error: 'Account non trovato' });
+    if (!target || target.deletedAt) return res.status(404).json({ error: 'Account non trovato' });
     if (target.id === req.userId) return res.status(400).json({ error: 'Non puoi archiviare il tuo stesso account' });
     if (target.active && target.roles.includes(UserRole.ADMIN) && (await otherActiveAdmins(target.id)) === 0) {
       return res.status(400).json({ error: 'Deve restare almeno un amministratore attivo' });
@@ -153,10 +153,33 @@ router.delete('/:id', async (req: AuthRequest, res: Response) => {
 router.post('/:id/restore', async (req: AuthRequest, res: Response) => {
   try {
     const target = await prisma.user.findUnique({ where: { id: req.params.id } });
-    if (!target) return res.status(404).json({ error: 'Account non trovato' });
+    if (!target || target.deletedAt) return res.status(404).json({ error: 'Account non trovato' });
     const restored = await prisma.user.update({ where: { id: target.id }, data: { active: true }, select: userSelect });
     res.json(serialize(restored));
   } catch (e) { console.error('Errore ripristino:', e); res.status(500).json({ error: 'Errore durante il ripristino' }); }
+});
+
+// Elimina definitivamente un account archiviato
+router.delete('/:id/permanent', async (req: AuthRequest, res: Response) => {
+  try {
+    const target = await prisma.user.findUnique({
+      where: { id: req.params.id },
+      include: { _count: { select: { createdTickets: true, assignedTickets: true, notes: true, statusChanges: true, uploadedMedia: true } } },
+    });
+    if (!target || target.deletedAt) return res.status(404).json({ error: 'Account non trovato' });
+    if (target.id === req.userId || target.active) return res.status(400).json({ error: 'Archivia l\'account prima di eliminarlo' });
+
+    if (Object.values(target._count).every((n) => n === 0)) {
+      await prisma.user.delete({ where: { id: target.id } });
+    } else {
+      // Lo storico punta a questo account: resta solo il nome, senza accesso, username o badge
+      await prisma.user.update({
+        where: { id: target.id },
+        data: { deletedAt: new Date(), username: `del-${target.id.slice(0, 8)}`, barcode: null, passwordHash: '', roles: [] },
+      });
+    }
+    res.json({ message: 'Account eliminato' });
+  } catch (e) { console.error('Errore eliminazione account:', e); res.status(500).json({ error: 'Eliminazione non riuscita' }); }
 });
 
 export default router;

@@ -242,6 +242,19 @@ export default function UsersPage() {
     }
   };
 
+  const purge = async (o: User) => {
+    if (!window.confirm(`Eliminare definitivamente l'account @${o.username}? L'operazione non si può annullare. Il nome resta sui ticket e sulle note già registrati.`)) return;
+    try {
+      await usersApi.purge(o.id);
+      setDetail(null);
+      setSelected(new Set());
+      toast('Account eliminato.', 'warn');
+      await load();
+    } catch (e: any) {
+      toast(e?.response?.data?.error || 'Eliminazione non riuscita.', 'err');
+    }
+  };
+
   const openCreate = () => { setForm({ ...emptyForm }); setFormError(''); setShowPw(false); };
   const openEdit = (o: User) => {
     setForm({
@@ -310,54 +323,32 @@ export default function UsersPage() {
   const pwScore = strength(form?.password ?? '');
 
   return (
-    <div className="rs-users -mx-4 -mt-8 sm:-mx-6 lg:-mx-8">
-      <section className="rs-band relative overflow-hidden px-4 pb-8 pt-9 sm:px-6 lg:px-8">
-        <div className="rs-aurora" aria-hidden="true" />
-        <div className="rs-grain" aria-hidden="true" />
-        <div className="relative mx-auto max-w-7xl">
-          <div className="flex flex-wrap items-end justify-between gap-6">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-full bg-cyan-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-300 ring-1 ring-cyan-400/30">
-                <Icon path={P.bolt} className="h-3.5 w-3.5" />Console accessi
-              </span>
-              <h1 className="mt-3 text-4xl font-black tracking-tight text-white sm:text-5xl">Account e ruoli</h1>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300">
-                Crea gli operatori del banco e del laboratorio. Un account può indossare più ruoli
-                insieme — un capotecnico può essere <span className="font-semibold text-emerald-300">Tecnico</span> e{' '}
-                <span className="font-semibold text-rose-300">Amministratore</span> senza doppio login.
-              </p>
-            </div>
-
-            <button type="button" onClick={openCreate}
-              className="rs-cta group inline-flex items-center gap-2.5 rounded-xl px-6 py-3.5 text-base font-bold text-slate-950 shadow-lg transition active:scale-[0.98]">
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-slate-950/15 transition group-hover:rotate-90">
-                <Icon path={P.plus} className="h-4 w-4" />
-              </span>
-              Nuovo account
-              <kbd className="ml-1 rounded bg-slate-950/20 px-1.5 py-0.5 font-mono text-[10px] font-bold">N</kbd>
-            </button>
-          </div>
-
-          <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {[
-              { k: 'Operatori totali', v: stats.total, sub: `${stats.archived} archiviati`, accent: 'text-cyan-300' },
-              { k: 'Attivi', v: stats.active, sub: 'possono accedere', accent: 'text-emerald-300' },
-              ...ALL_ROLES.map((r) => ({
-                k: ROLE_META[r].label, v: stats.byRole[r], sub: 'ruolo assegnato', accent: `rs-stat-${r.toLowerCase()}`,
-              })),
-            ].map((s) => (
-              <div key={s.k} className="rs-tile rounded-xl px-4 py-3.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{s.k}</div>
-                <div className={`mt-1 text-3xl font-black tabular-nums ${s.accent}`}>{s.v}</div>
-                <div className="text-[11px] text-slate-500">{s.sub}</div>
-              </div>
-            ))}
-          </div>
+    <div className="rs-users space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Account e ruoli</h1>
+          <p className="text-gray-600 mt-1">Operatori del front desk e del laboratorio. Un account può avere più ruoli.</p>
         </div>
-      </section>
+        <button type="button" onClick={openCreate} title="Scorciatoia: N" className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors">
+          Nuovo account
+        </button>
+      </div>
 
-      <div className="sticky top-16 z-20 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        {[
+          { k: 'Operatori totali', v: stats.total },
+          { k: 'Attivi', v: stats.active },
+          ...ALL_ROLES.map((r) => ({ k: ROLE_META[r].label, v: stats.byRole[r] })),
+        ].map((x) => (
+          <div key={x.k} className="bg-white rounded-lg shadow p-4">
+            <div className="text-sm font-medium text-gray-500">{x.k}</div>
+            <div className="text-3xl font-bold text-gray-900 mt-2">{x.v}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-4">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[220px] flex-1">
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"><Icon path={P.search} /></span>
             <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cerca nome, username o badge…"
@@ -439,8 +430,8 @@ export default function UsersPage() {
         )}
       </div>
 
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-7xl">
+      <div>
+        <div>
           {loading ? (
             <div className="space-y-3">
               {[0, 1, 2, 3].map((i) => <div key={i} className="rs-skeleton h-24 rounded-xl" />)}
@@ -542,6 +533,11 @@ export default function UsersPage() {
                             title={archived ? 'Ripristina' : 'Archivia'}>
                             <Icon path={archived ? P.restore : P.archive} />
                           </button>
+                          {archived && (
+                            <button type="button" onClick={() => void purge(o)} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">
+                              Elimina
+                            </button>
+                          )}
                         </div>
                       </div>
                     </li>
@@ -626,6 +622,11 @@ export default function UsersPage() {
                   <Icon path={detail.active === false ? P.restore : P.archive} />
                   {detail.active === false ? 'Ripristina accesso' : 'Archivia account'}
                 </button>
+                {detail.active === false && (
+                  <button type="button" onClick={() => void purge(detail)} className="mt-3 ml-2 rounded-lg bg-rose-600 px-3.5 py-2 text-sm font-bold text-white hover:bg-rose-700">
+                    Elimina definitivamente
+                  </button>
+                )}
               </section>
             </div>
 

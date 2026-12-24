@@ -16,6 +16,7 @@ model User {
   roles         UserRole[] @default([])
   barcode      String?  @unique
   active       Boolean  @default(true)
+  deletedAt    DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
