@@ -3,6 +3,7 @@ services:
   postgres:
     image: postgres:15-alpine
     container_name: repair_db
+    restart: unless-stopped
     environment:
       POSTGRES_USER: repair_user
       POSTGRES_PASSWORD: repair_password
@@ -25,6 +26,7 @@ services:
       context: ./server
       dockerfile: Dockerfile
     container_name: repair_backend
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://repair_user:repair_password@postgres:5432/repair_shop
       JWT_SECRET: your-super-secret-jwt-key-change-in-production
@@ -48,6 +50,7 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: repair_frontend
+    restart: unless-stopped
     environment:
       VITE_API_URL: http://${HOST_IP:-localhost}:4000
     ports:
