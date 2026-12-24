@@ -9,7 +9,7 @@ import WorkItems from '../components/WorkItems';
 import AdminTicket from '../components/AdminTicket';
 import NotesPanel from '../components/NotesPanel';
 import { euro } from '../constants/money';
-import { STATUS_LABEL, STATUS_COLOR, STATUSES } from '../constants/status';
+import { STATUS_LABEL, LOCATION_LABEL, STATUS_COLOR, STATUSES } from '../constants/status';
 
 export default function LabPage() {
   const { id } = useParams<{ id: string }>();
@@ -191,6 +191,20 @@ export default function LabPage() {
             <div className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${STATUS_COLOR[ticket.status]}`}>
               {STATUS_LABEL[ticket.status]}
             </div>
+            <label className="mt-4 block text-sm text-gray-600">
+              Posizione del dispositivo
+              <select
+                value={ticket.location ?? ''}
+                onChange={async (e) => {
+                  try { await ticketsApi.setLocation(ticket.id, e.target.value || null); await loadTicket(); }
+                  catch { window.alert('Posizione non salvata'); }
+                }}
+                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+              >
+                <option value="">Non indicata</option>
+                {Object.entries(LOCATION_LABEL).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+              </select>
+            </label>
           </div>
 
           {/* Cambia Stato */}

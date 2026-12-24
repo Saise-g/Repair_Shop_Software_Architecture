@@ -133,6 +133,10 @@ export const ticketsApi = {
     await api.patch(`/api/tickets/${ticketId}/work`, { items });
   },
 
+  setLocation: async (id: string, location: string | null) => {
+    await api.patch(`/api/tickets/${id}/location`, { location });
+  },
+
   setDate: async (id: string, createdAt: string) => {
     await api.patch(`/api/tickets/${id}/date`, { createdAt });
   },

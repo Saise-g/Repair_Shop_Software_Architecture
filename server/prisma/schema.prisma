@@ -75,6 +75,7 @@ model Ticket {
   diagnosisCents      Int?
   workItems           Json?
   previousTicketId    String?
+  location            String?
   previousTicket      Ticket?      @relation("Followup", fields: [previousTicketId], references: [id], onDelete: SetNull)
   followups           Ticket[]     @relation("Followup")
   logs                TicketLog[]

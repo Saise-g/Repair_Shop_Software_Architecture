@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ticketsApi } from '../services/api';
 import type { Ticket } from '../types';
 import { mediaUrl } from '../services/api';
-import { STATUS_LABEL, STATUS_COLOR, STATUSES } from '../constants/status';
+import { STATUS_LABEL, STATUS_COLOR, STATUSES, LOCATION_LABEL } from '../constants/status';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -105,6 +105,9 @@ export default function DashboardPage() {
                   Stato
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Posizione
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Data
                 </th>
               </tr>
@@ -134,6 +137,9 @@ export default function DashboardPage() {
                     <span className={`px-2 py-1 text-xs font-medium rounded-full ${STATUS_COLOR[ticket.status]}`}>
                       {STATUS_LABEL[ticket.status]}
                     </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                    {ticket.location ? LOCATION_LABEL[ticket.location] : '—'}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     {new Date(ticket.createdAt).toLocaleDateString('it-IT')}

@@ -14,3 +14,5 @@ export const STATUS_COLOR: Record<TicketStatus, string> = {
 };
 
 export const STATUSES = Object.keys(STATUS_LABEL) as TicketStatus[];
+
+export const LOCATION_LABEL = { LAB: 'In laboratorio', FRONTDESK: 'In negozio' } as const;

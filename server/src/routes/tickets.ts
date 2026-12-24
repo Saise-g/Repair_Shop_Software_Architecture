@@ -178,6 +178,7 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
             quoteItems,
             diagnosisCents: diagnosisCents || null,
             createdById: req.userId!,
+            location: stationOf(req),
             status: 'QUEUE',
           },
           include: {
@@ -244,7 +245,8 @@ router.patch('/:id/status', authMiddleware, async (req: AuthRequest, res: Respon
     // Aggiorna ticket
     const ticket = await prisma.ticket.update({
       where: { id: req.params.id },
-      data: { status },
+      // La posizione segue il terminale; da "Nessuna postazione" resta invariata
+      data: { status, location: stationOf(req) ?? undefined },
       include: {
         customer: true,
         category: true,
@@ -369,6 +371,23 @@ router.patch('/:id/assign', authMiddleware, async (req: AuthRequest, res: Respon
     res.json(ticket);
   } catch (error) {
     console.error('Errore assegnazione ticket:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Posizione scelta a mano
+router.patch('/:id/location', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { location } = req.body;
+    if (location !== null && location !== 'LAB' && location !== 'FRONTDESK') {
+      return res.status(400).json({ error: 'Posizione non valida' });
+    }
+    await prisma.ticket.update({ where: { id: req.params.id }, data: { location } });
+    const name = location === 'LAB' ? 'In laboratorio' : location === 'FRONTDESK' ? 'In negozio' : 'Non indicata';
+    await logAction(req.params.id, req.userId!, `Posizione impostata: ${name}`);
+    res.json({ message: 'Posizione aggiornata' });
+  } catch (error) {
+    console.error('Errore posizione:', error);
     res.status(500).json({ error: 'Errore del server' });
   }
 });
