@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usersApi } from '../services/api';
+import Avatar, { resizeImage } from '../components/Avatar';
+import BadgePrint from '../components/Badge';
 import type { User, UserRole } from '../types';
 
 const ROLE_META: Record<UserRole, { label: string; short: string; chip: string; dot: string; ring: string; grad: string }> = {
@@ -9,7 +11,7 @@ const ROLE_META: Record<UserRole, { label: string; short: string; chip: string; 
     dot: 'bg-rose-400', ring: 'ring-rose-400/60', grad: 'from-rose-500 to-fuchsia-600',
   },
   RECEPTIONIST: {
-    label: 'Receptionist', short: 'Reception',
+    label: 'Operatore', short: 'Operatore',
     chip: 'bg-sky-500/15 text-sky-200 ring-sky-400/40',
     dot: 'bg-sky-400', ring: 'ring-sky-400/60', grad: 'from-sky-500 to-cyan-500',
   },
@@ -35,7 +37,6 @@ type FormState = {
 const emptyForm: FormState = { name: '', surname: '', username: '', password: '', roles: ['TECHNICIAN'], barcode: '', active: true };
 
 function rolesOf(u: User): UserRole[] { return u.roles ?? (u.role ? [u.role] : []); }
-function initials(u: User) { return `${u.name?.[0] ?? ''}${u.surname?.[0] ?? ''}`.toUpperCase() || '?'; }
 function slug(s: string) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, ''); }
 function suggestUsername(name: string, surname: string) {
   const a = slug(name); const b = slug(surname);
@@ -240,6 +241,22 @@ export default function UsersPage() {
       snapshot.forEach((s) => patchLocal(s.id, { active: s.active }));
       toast('Operazione multipla non riuscita: stato ripristinato.', 'err');
     }
+  };
+
+  const [badge, setBadge] = useState<User | null>(null);
+  const closeBadge = useCallback(() => setBadge(null), []);
+  const changeAvatar = async (o: User, file: File | null) => {
+    try {
+      const avatar = file ? await resizeImage(file) : null;
+      await usersApi.setAvatar(o.id, avatar);
+      setDetail({ ...o, avatar });
+      // Aggiorna anche il menu se è il proprio account
+      if (o.id === me.id) {
+        localStorage.setItem('user', JSON.stringify({ ...JSON.parse(localStorage.getItem('user') || '{}'), avatar }));
+        window.dispatchEvent(new Event('user-updated'));
+      }
+      await load();
+    } catch { toast('Immagine non salvata: usa un file JPG, PNG o WEBP.', 'err'); }
   };
 
   const purge = async (o: User) => {
@@ -478,9 +495,7 @@ export default function UsersPage() {
                           className="h-4 w-4 shrink-0 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
                           aria-label={`Seleziona ${o.username}`} />
 
-                        <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${grad} text-base font-black text-white shadow-sm`}>
-                          {initials(o)}
-                        </span>
+                        <Avatar user={o} className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${grad} text-base font-black text-white shadow-sm`} />
 
                         <div className="min-w-[180px] flex-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -586,6 +601,17 @@ export default function UsersPage() {
                   })}
                 </div>
               </section>
+
+              <section className="flex items-center gap-3">
+                <Avatar user={detail} className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-slate-200 text-lg font-bold" />
+                <label className="cursor-pointer text-sm font-bold text-cyan-700">
+                  Carica immagine
+                  <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void changeAvatar(detail, f); e.target.value = ''; }} />
+                </label>
+                {detail.avatar && <button type="button" onClick={() => void changeAvatar(detail, null)} className="text-sm font-bold text-rose-600">Rimuovi</button>}
+                {detail.barcode && <button type="button" onClick={() => setBadge(detail)} className="ml-auto rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold">Stampa badge</button>}
+              </section>
+              {badge && <BadgePrint user={badge} onClose={closeBadge} />}
 
               <section className="grid grid-cols-2 gap-3">
                 {[

@@ -9,6 +9,7 @@ export interface User {
   role?: UserRole;
   barcode?: string;
   active?: boolean;
+  avatar?: string | null;
   createdAt?: string;
   _count?: { createdTickets: number; assignedTickets: number; notes: number };
 }
@@ -54,6 +55,10 @@ export interface Ticket {
   assignedTo?: User;
   quoteCents?: number | null;
   diagnosisCents?: number | null;
+  workItems?: { name: string; cents: number }[] | null;
+  previousTicket?: Ticket | null;
+  notes?: TicketNote[];
+  media?: { filename: string }[];
   quoteItems?: { name: string; cents: number }[] | null;
   statusChanges?: { id: string; newStatus: TicketStatus; changedAt: string; station?: string | null }[];
 }
@@ -82,4 +87,12 @@ export interface PriceItem {
   id: string;
   name: string;
   cents: number;
+}
+
+export interface Media {
+  id: string;
+  filename: string;
+  originalName: string;
+  type: 'IMAGE' | 'VIDEO';
+  uploadedById: string;
 }

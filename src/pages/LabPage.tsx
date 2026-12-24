@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ticketsApi } from '../services/api';
 import type { Ticket, TicketNote, TicketStatus } from '../types';
 import { createPortal } from 'react-dom';
 import PrintDocument from '../components/PrintDocument';
+import Photos from '../components/Photos';
+import WorkItems from '../components/WorkItems';
 import NotesPanel from '../components/NotesPanel';
 import { euro } from '../constants/money';
 import { STATUS_LABEL, STATUS_COLOR, STATUSES } from '../constants/status';
@@ -38,6 +40,18 @@ export default function LabPage() {
     setPrintMode(mode);
     setTimeout(() => window.print(), 120);
   };
+
+  // Dopo il check-in stampa da sola l'accettazione, quando i dati del negozio sono caricati
+  const location = useLocation();
+  const printed = useRef(false);
+  const autoPrint = useCallback(() => {
+    if (printed.current || !location.state?.print) return;
+    printed.current = true;
+    window.setTimeout(() => {
+      window.print();
+      navigate(location.pathname, { replace: true, state: null });
+    }, 300);
+  }, [location, navigate]);
 
   const handleStatusChange = async (newStatus: TicketStatus) => {
     if (!ticket) return;
@@ -74,7 +88,7 @@ export default function LabPage() {
 
   return (
     <div className="max-w-6xl mx-auto">
-      {createPortal(<PrintDocument ticket={ticket} notes={notes} mode={printMode} />, document.body)}
+      {createPortal(<PrintDocument ticket={ticket} notes={notes} mode={printMode} onReady={ticket.id === id ? autoPrint : undefined} />, document.body)}
       <div className="mb-6">
         <button
           onClick={() => navigate('/')}
@@ -143,6 +157,25 @@ export default function LabPage() {
               )}
             </div>
           </div>
+
+          <WorkItems key={`work-${ticket.id}`} ticket={ticket} onSaved={loadTicket} />
+
+          <div className="bg-white rounded-lg shadow p-6">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Foto di lavorazione</h2>
+            <Photos key={ticket.id} ticketId={ticket.id} />
+          </div>
+
+          {ticket.previousTicket && (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-6 space-y-3">
+              <h2 className="text-xl font-semibold text-gray-900">Riparazione precedente #{ticket.previousTicket.ticketNumber}</h2>
+              <p className="text-sm text-gray-600">{new Date(ticket.previousTicket.createdAt).toLocaleDateString('it-IT')} · {ticket.previousTicket.deviceDescription}</p>
+              <p className="text-sm"><strong>Problema:</strong> {ticket.previousTicket.issueDescription}</p>
+              {(ticket.previousTicket.workItems ?? []).map((w, i) => <p key={i} className="text-sm">{w.name}: {euro(w.cents)}</p>)}
+              {(ticket.previousTicket.notes ?? []).map((n) => <p key={n.id} className="text-sm text-gray-700 whitespace-pre-wrap">• {n.content}</p>)}
+              <Photos key={ticket.previousTicket.id} ticketId={ticket.previousTicket.id} readOnly />
+              <button onClick={() => navigate(`/lab/${ticket.previousTicket!.id}`)} className="text-sm font-semibold text-blue-600">Apri il ticket precedente</button>
+            </div>
+          )}
 
           <NotesPanel ticketId={ticket.id} notes={notes} onNoteAdded={handleNoteAdded} onNoteDeleted={(noteId) => setNotes((prev) => prev.filter((n) => n.id !== noteId))} />        </div>
 

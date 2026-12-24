@@ -25,7 +25,7 @@ const IconSpinner = ({ className = '' }: { className?: string }) => (
   </svg>
 );
 
-const ROLE_LABEL: Record<string, string> = { ADMIN: 'Amministratore', RECEPTIONIST: 'Receptionist', TECHNICIAN: 'Tecnico' };
+const ROLE_LABEL: Record<string, string> = { ADMIN: 'Amministratore', RECEPTIONIST: 'Operatore', TECHNICIAN: 'Tecnico' };
 const ROLE_CHIP: Record<string, string> = {
   ADMIN: 'bg-rose-100 text-rose-800 ring-rose-200',
   RECEPTIONIST: 'bg-sky-100 text-sky-800 ring-sky-200',

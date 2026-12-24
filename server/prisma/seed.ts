@@ -94,7 +94,7 @@ async function main() {
 
   console.log('\n📋 Credenziali di test:');
   console.log('   Admin:        admin / admin123');
-  console.log('   Receptionist: receptionist / reception123');
+  console.log('   Operatore:    receptionist / reception123');
   console.log('   Technician:   technician / tech123');
   console.log('\n🎉 Seed completato!');
 }

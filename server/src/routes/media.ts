@@ -90,6 +90,10 @@ router.delete('/:id', authMiddleware, async (req: AuthRequest, res: Response) =>
       return res.status(404).json({ error: 'Media non trovato' });
     }
 
+    if (media.uploadedById !== req.userId && !req.userRoles?.includes('ADMIN')) {
+      return res.status(403).json({ error: "Solo chi ha caricato il file o un admin può eliminarlo" });
+    }
+
     // Elimina il file fisico
     const filePath = path.join(process.cwd(), 'uploads', media.filename);
     if (fs.existsSync(filePath)) {

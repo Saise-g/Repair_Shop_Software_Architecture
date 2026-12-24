@@ -11,7 +11,8 @@ type Shop = {
 };
 const FALLBACK: Shop = { name: 'Centro Riparazioni', address: '', phone: '', email: '', vat: '', custodyDays: 90 };
 
-function useShop(): Shop {
+function useShop(onReady?: () => void): Shop {
+  const [ready, setReady] = useState(false);
   const [shop, setShop] = useState<Shop>(FALLBACK);
   useEffect(() => {
     (async () => {
@@ -23,8 +24,10 @@ function useShop(): Shop {
           logoUrl: d.logoUrl, logoBase64: d.logoBase64,
         });
       } catch {}
+      setReady(true);
     })();
   }, []);
+  useEffect(() => { if (ready) onReady?.(); }, [ready, onReady]);
   return shop;
 }
 
@@ -37,8 +40,9 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
   return <tr><td className="w-40 pr-2">{label}</td><td className="font-medium">{value}</td></tr>;
 }
 
-export default function PrintDocument({ ticket, notes, mode }: { ticket: Ticket; notes: TicketNote[]; mode: PrintMode }) {
-  const SHOP = useShop();
+export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket: Ticket; notes: TicketNote[]; mode: PrintMode; onReady?: () => void }) {
+  const SHOP = useShop(onReady);
+  const workItems = ticket.workItems ?? [];
   const isCheckout = mode === 'checkout';
   const clientNotes = notes.filter((n) => !n.isInternal);
   const logoSrc = SHOP.logoBase64 || SHOP.logoUrl || null;
@@ -139,6 +143,15 @@ export default function PrintDocument({ ticket, notes, mode }: { ticket: Ticket;
             <div><CheckBox />Acconsento a essere contattato per comunicazioni commerciali <span className="text-[9pt]">(facoltativo)</span></div>
           </div>
         </>
+      )}
+
+      {isCheckout && workItems.length > 0 && (
+        <div className="avoid-break mt-4">
+          <table><tbody>
+            {workItems.map((w, i) => <tr key={i}><td>{w.name}</td><td className="text-right">{euro(w.cents)}</td></tr>)}
+            <tr className="border-t border-black font-bold"><td>Totale lavorazioni</td><td className="text-right">{euro(workItems.reduce((s, w) => s + w.cents, 0))}</td></tr>
+          </tbody></table>
+        </div>
       )}
 
       <div className="avoid-break mt-8 flex gap-10">

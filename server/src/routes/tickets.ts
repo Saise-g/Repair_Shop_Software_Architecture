@@ -41,6 +41,7 @@ router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
       where,
       take: q ? 25 : 200,
       include: {
+        media: { where: { type: 'IMAGE' }, orderBy: { createdAt: 'asc' }, take: 1, select: { filename: true } },
         customer: true,
         category: true,
         createdBy: {
@@ -110,6 +111,9 @@ router.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
         statusChanges: {
           orderBy: { changedAt: 'desc' },
         },
+        previousTicket: {
+          include: { notes: { orderBy: { createdAt: 'desc' } } },
+        },
       },
     });
 
@@ -127,7 +131,7 @@ router.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
 // Crea nuovo ticket
 router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const { customerId, categoryId, deviceDescription, issueDescription, quoteCents, quoteItemIds, diagnosisCents } = req.body;
+    const { customerId, categoryId, deviceDescription, issueDescription, quoteCents, quoteItemIds, diagnosisCents, previousTicketId } = req.body;
 
     if (!customerId || !categoryId || !deviceDescription || !issueDescription) {
       return res.status(400).json({ error: 'Tutti i campi sono obbligatori' });
@@ -138,6 +142,9 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
     }
     if (diagnosisCents != null && (!Number.isInteger(diagnosisCents) || diagnosisCents < 0 || diagnosisCents > 10_000_000)) {
       return res.status(400).json({ error: 'Costo di diagnosi non valido' });
+    }
+    if (previousTicketId && !(await prisma.ticket.findFirst({ where: { id: previousTicketId, customerId } }))) {
+      return res.status(400).json({ error: 'Il ticket precedente non è di questo cliente' });
     }
     // Copia le voci scelte: modifiche successive al prezziario non toccano il ticket
     const settings = await prisma.shopSettings.findUnique({ where: { id: 1 } });
@@ -158,6 +165,7 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
             deviceDescription,
             issueDescription,
             quoteCents,
+            previousTicketId: previousTicketId || null,
             quoteItems,
             diagnosisCents: diagnosisCents || null,
             createdById: req.userId!,
@@ -294,6 +302,25 @@ router.delete('/:id/notes/:noteId', authMiddleware, async (req: AuthRequest, res
     res.json({ message: 'Nota eliminata' });
   } catch (error) {
     console.error('Errore eliminazione nota:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Voci di lavorazione
+router.patch('/:id/work', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { items } = req.body;
+    const valid = Array.isArray(items) && items.length <= 100 && items.every((i: any) =>
+      typeof i?.name === 'string' && i.name.trim() && i.name.length <= 200 &&
+      Number.isInteger(i.cents) && i.cents >= 0 && i.cents <= 10_000_000);
+    if (!valid) return res.status(400).json({ error: 'Ogni voce deve avere una descrizione e un prezzo valido' });
+    await prisma.ticket.update({
+      where: { id: req.params.id },
+      data: { workItems: items.map((i: any) => ({ name: i.name.trim(), cents: i.cents })) },
+    });
+    res.json({ message: 'Salvato' });
+  } catch (error) {
+    console.error('Errore lavorazioni:', error);
     res.status(500).json({ error: 'Errore del server' });
   }
 });

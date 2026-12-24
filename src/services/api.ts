@@ -10,6 +10,18 @@ const api = axios.create({
   },
 });
 
+export const mediaUrl = (filename: string) => `${API_URL}/uploads/${encodeURIComponent(filename)}`;
+
+export const mediaApi = {
+  list: async (ticketId: string) => (await api.get(`/api/media/ticket/${ticketId}`)).data,
+  upload: async (ticketId: string, files: File[]) => {
+    const form = new FormData();
+    files.forEach((f) => form.append('files', f));
+    await api.post(`/api/media/upload/${ticketId}`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
+  remove: async (id: string) => { await api.delete(`/api/media/${id}`); },
+};
+
 // Aggiungi token JWT a ogni richiesta
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
@@ -117,6 +129,10 @@ export const ticketsApi = {
     return response.data;
   },
 
+  saveWork: async (ticketId: string, items: { name: string; cents: number }[]) => {
+    await api.patch(`/api/tickets/${ticketId}/work`, { items });
+  },
+
   removeNote: async (ticketId: string, noteId: string) => {
     await api.delete(`/api/tickets/${ticketId}/notes/${noteId}`);
   },
@@ -143,6 +159,9 @@ export const usersApi = {
   archive: async (id: string) => {
     const response = await api.delete(`/api/users/${id}`);
     return response.data;
+  },
+  setAvatar: async (id: string, avatar: string | null) => {
+    await api.put(`/api/users/${id}/avatar`, { avatar });
   },
   purge: async (id: string) => {
     await api.delete(`/api/users/${id}/permanent`);

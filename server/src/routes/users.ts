@@ -10,7 +10,7 @@ const ROLE_VALUES = ['ADMIN', 'RECEPTIONIST', 'TECHNICIAN'] as const;
 
 const userSelect = {
   id: true, username: true, name: true, surname: true, roles: true,
-  barcode: true, active: true, createdAt: true, updatedAt: true,
+  barcode: true, avatar: true, active: true, createdAt: true, updatedAt: true,
   _count: { select: { createdTickets: true, assignedTickets: true, notes: true } },
 };
 
@@ -159,6 +159,18 @@ router.post('/:id/restore', async (req: AuthRequest, res: Response) => {
   } catch (e) { console.error('Errore ripristino:', e); res.status(500).json({ error: 'Errore durante il ripristino' }); }
 });
 
+// Immagine profilo (data URL ridotta dal browser); null la rimuove
+router.put('/:id/avatar', async (req: AuthRequest, res: Response) => {
+  try {
+    const { avatar } = req.body;
+    if (avatar !== null && !(typeof avatar === 'string' && avatar.length < 90_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatar))) {
+      return res.status(400).json({ error: 'Immagine non valida' });
+    }
+    await prisma.user.update({ where: { id: req.params.id }, data: { avatar } });
+    res.json({ message: 'Immagine salvata' });
+  } catch (e) { console.error('Errore immagine profilo:', e); res.status(500).json({ error: 'Salvataggio non riuscito' }); }
+});
+
 // Elimina definitivamente un account archiviato
 router.delete('/:id/permanent', async (req: AuthRequest, res: Response) => {
   try {
@@ -175,7 +187,7 @@ router.delete('/:id/permanent', async (req: AuthRequest, res: Response) => {
       // Lo storico punta a questo account: resta solo il nome, senza accesso, username o badge
       await prisma.user.update({
         where: { id: target.id },
-        data: { deletedAt: new Date(), username: `del-${target.id.slice(0, 8)}`, barcode: null, passwordHash: '', roles: [] },
+        data: { deletedAt: new Date(), avatar: null, username: `del-${target.id.slice(0, 8)}`, barcode: null, passwordHash: '', roles: [] },
       });
     }
     res.json({ message: 'Account eliminato' });

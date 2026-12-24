@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ticketsApi } from '../services/api';
 import type { Ticket } from '../types';
+import { mediaUrl } from '../services/api';
 import { STATUS_LABEL, STATUS_COLOR, STATUSES } from '../constants/status';
 
 export default function DashboardPage() {
@@ -122,7 +123,12 @@ export default function DashboardPage() {
                     {ticket.customer.name} {ticket.customer.surname}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                    {ticket.deviceDescription}
+                    <span className="flex items-center gap-3">
+                      {ticket.media?.[0]
+                        ? <img src={mediaUrl(ticket.media[0].filename)} alt="" loading="lazy" className="h-10 w-10 rounded-md object-cover" />
+                        : <span className="h-10 w-10 rounded-md bg-gray-100" />}
+                      {ticket.deviceDescription}
+                    </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className={`px-2 py-1 text-xs font-medium rounded-full ${STATUS_COLOR[ticket.status]}`}>

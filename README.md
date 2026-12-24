@@ -87,7 +87,7 @@ Poi applica la modifica con `docker compose up -d` e ricarica la pagina con Ctrl
 | Ruolo | Username | Password | Barcode |
 |---|---|---|---|
 | Admin | `admin` | `admin123` | `ADMIN001` |
-| Receptionist | `receptionist` | `reception123` | `REC001` |
+| Operatore | `receptionist` | `reception123` | `REC001` |
 | Tecnico | `technician` | `tech123` | `TECH001` |
 | Tecnico + Admin | `capotecnico` | `capo123` | `CAPO001` |
 

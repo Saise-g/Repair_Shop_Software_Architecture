@@ -8,7 +8,7 @@ const router = Router();
 function publicUser(user: any) {
   return {
     id: user.id, username: user.username, name: user.name, surname: user.surname,
-    roles: user.roles, role: user.roles[0], barcode: user.barcode,
+    roles: user.roles, role: user.roles[0], barcode: user.barcode, avatar: user.avatar,
   };
 }
 
@@ -38,7 +38,7 @@ router.get('/me', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.userId },
-      select: { id: true, username: true, name: true, surname: true, roles: true, barcode: true, active: true },
+      select: { id: true, username: true, name: true, surname: true, roles: true, barcode: true, active: true, avatar: true },
     });
     if (!user || !user.active) return res.status(404).json({ error: 'Utente non trovato' });
     res.json(publicUser(user));

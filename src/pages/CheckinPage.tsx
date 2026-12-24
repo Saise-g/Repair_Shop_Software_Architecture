@@ -29,6 +29,20 @@ export default function CheckinPage() {
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [quote, setQuote] = useState('');
   const quoteCents = Math.round(Number(quote) * 100);
+  // Riparazioni concluse dello stesso cliente, da collegare
+  const [history, setHistory] = useState<any[]>([]);
+  const [previousId, setPreviousId] = useState('');
+  useEffect(() => {
+    setPreviousId('');
+    setHistory([]);
+    if (!selectedCustomer) return;
+    let stale = false;
+    customersApi.getById(selectedCustomer.id).then((c: any) => {
+      if (!stale) setHistory((c.tickets ?? []).filter((t: any) => ['COMPLETED', 'DELIVERED', 'CANCELLED'].includes(t.status)));
+    }).catch(() => {});
+    return () => { stale = true; };
+  }, [selectedCustomer]);
+
   const [diagnosis, setDiagnosis] = useState('');
   const diagnosisCents = Math.round(Number(diagnosis) * 100);
   const quoteValid = quote !== '' && quoteCents >= 0 && diagnosisCents >= 0;
@@ -101,13 +115,14 @@ export default function CheckinPage() {
         categoryId: selectedCategory,
         deviceDescription,
         issueDescription,
+        previousTicketId: previousId || undefined,
         quoteCents,
         diagnosisCents: diagnosisCents || null,
         quoteItemIds: selectedItems,
       });
       
       alert(`Ticket creato con successo!\nNumero: ${ticket.ticketNumber}`);
-      navigate(`/lab/${ticket.id}`);
+      navigate(`/lab/${ticket.id}`, { state: { print: true } });
     } catch (error) {
       console.error('Errore creazione ticket:', error);
       alert('Errore durante la creazione del ticket');
@@ -314,6 +329,16 @@ export default function CheckinPage() {
                 required
               />
             </div>
+            {history.length > 0 && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Stesso dispositivo di una riparazione precedente?</label>
+                <select value={previousId} onChange={(e) => setPreviousId(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md">
+                  <option value="">No, nessun collegamento</option>
+                  {history.map((t) => <option key={t.id} value={t.id}>#{t.ticketNumber} · {t.deviceDescription}</option>)}
+                </select>
+              </div>
+            )}
+
             <fieldset>
               <legend className="block text-sm font-medium text-gray-700 mb-1">Prezziario</legend>
               {priceList.length === 0 && <p className="text-sm text-gray-500">Nessuna voce: l'amministratore può aggiungerle in Impostazioni.</p>}

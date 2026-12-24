@@ -8,14 +8,15 @@ import GlobalSearch from './components/GlobalSearch';
 import UsersPage from './pages/UsersPage';
 import CustomersPage from './pages/CustomersPage';
 import SettingsPage from './pages/SettingsPage';
-import { settingsApi } from './services/api';
+import api, { settingsApi } from './services/api';
+import Avatar from './components/Avatar';
 import StationControl from './components/Station';
 import type { User } from './types';
 
 function rolesOf(user: User): string[] {
   return user.roles ?? (user.role ? [user.role] : []);
 }
-const ROLE_LABEL: Record<string, string> = { ADMIN: 'Amministratore', RECEPTIONIST: 'Receptionist', TECHNICIAN: 'Tecnico' };
+const ROLE_LABEL: Record<string, string> = { ADMIN: 'Amministratore', RECEPTIONIST: 'Operatore', TECHNICIAN: 'Tecnico' };
 function roleSummary(user: User) {
   const r = rolesOf(user);
   return r.length ? r.map((x) => ROLE_LABEL[x] ?? x).join(' + ') : 'Nessun ruolo';
@@ -62,6 +63,16 @@ function Layout({ children }: { children: React.ReactNode }) {
   const shop = useShopSettings();
   const navigate = useNavigate();
   const location = useLocation();
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const update = () => refresh((n) => n + 1);
+    window.addEventListener('user-updated', update);
+    return () => window.removeEventListener('user-updated', update);
+  }, []);
+  // La sessione salvata può essere precedente all'immagine: la rilegge dal server
+  useEffect(() => {
+    api.get('/api/auth/me').then(({ data }) => { localStorage.setItem('user', JSON.stringify(data)); refresh((n) => n + 1); }).catch(() => {});
+  }, []);
   const user: User = JSON.parse(localStorage.getItem('user') || '{}');
   const isAdmin = rolesOf(user).includes('ADMIN');
   const navClass = (path: string) =>
@@ -106,6 +117,7 @@ function Layout({ children }: { children: React.ReactNode }) {
               )}
               <StationControl />
               <div className="flex items-center gap-3 pl-4 border-l border-gray-200">
+                <Avatar user={user} className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-xs font-bold" />
                 <div className="text-sm text-right">
                   <div className="font-medium text-gray-900">{user.name} {user.surname}</div>
                   <div className="text-gray-500 text-xs">{roleSummary(user)}</div>
