@@ -71,7 +71,7 @@ export default function SettingsPage() {
   const update = <K extends keyof Settings>(k: K, v: Settings[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="max-w-6xl">
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-gray-900">Impostazioni negozio</h1>
         <p className="mt-1 text-gray-600">Questi dati compaiono nell'header e su tutti i documenti stampati.</p>

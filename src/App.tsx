@@ -76,10 +76,10 @@ function Layout({ children }: { children: React.ReactNode }) {
   const user: User = JSON.parse(localStorage.getItem('user') || '{}');
   const isAdmin = rolesOf(user).includes('ADMIN');
   const navClass = (path: string) =>
-    `relative pb-0.5 text-sm font-semibold transition ${
-      location.pathname === path
-        ? 'text-cyan-700 after:absolute after:-bottom-1 after:left-0 after:h-0.5 after:w-full after:rounded-full after:bg-cyan-600'
-        : 'text-gray-700 hover:text-gray-900'
+    `rounded-md px-3 py-2 text-left text-sm font-semibold transition ${
+      (path === '/' ? location.pathname === '/' : location.pathname.startsWith(path))
+        ? 'bg-cyan-50 text-cyan-700'
+        : 'text-gray-700 hover:bg-gray-100'
     }`;
 
   const handleLogout = () => {
@@ -89,50 +89,54 @@ function Layout({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white shadow-sm border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4 h-16">
-            <button onClick={() => navigate('/')} className="flex items-center gap-3 shrink-0">
-              {shop?.logoBase64 || shop?.logoUrl ? (
-                <img src={shop.logoBase64 || shop.logoUrl} alt={shop.name || ''} className="h-10 w-auto max-w-[160px] object-contain" />
-              ) : (
-                <h1 className="text-lg font-bold text-gray-900 leading-tight text-left">
-                  {shop?.name || 'Centro Riparazioni'}
-                  {shop?.phone && <span className="block text-[11px] font-normal text-slate-500">{shop.phone}</span>}
-                </h1>
-              )}
-            </button>
-            <div className="flex-1 min-w-0 hidden md:block"><GlobalSearch /></div>
-            <nav className="flex items-center gap-4 shrink-0">
-              <button onClick={() => navigate('/')} className={navClass('/')}>Dashboard</button>
-              <button onClick={() => navigate('/checkin')} className={navClass('/checkin')}>Check-in</button>
-              <button onClick={() => navigate('/clienti')} className={navClass('/clienti')}>Clienti</button>
-              {isAdmin && (
-                <>
-                  <button onClick={() => navigate('/utenti')} className={navClass('/utenti')}>Account</button>
-                  <button onClick={() => navigate('/impostazioni')} className={navClass('/impostazioni')}>Impostazioni</button>
-                </>
-              )}
-              <StationControl />
-              <div className="flex items-center gap-3 pl-4 border-l border-gray-200">
-                <Avatar user={user} className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-xs font-bold" />
-                <div className="text-sm text-right">
-                  <div className="font-medium text-gray-900">{user.name} {user.surname}</div>
-                  <div className="text-gray-500 text-xs">{roleSummary(user)}</div>
-                </div>
-                <button onClick={handleLogout} className="px-3 py-1.5 text-sm bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors">Esci</button>
-              </div>
-            </nav>
+    <div className="min-h-screen bg-gray-50 md:flex">
+      {/* Menu laterale */}
+      <aside className="flex shrink-0 flex-col gap-4 border-b border-gray-200 bg-white p-4 md:sticky md:top-0 md:h-screen md:w-56 md:overflow-y-auto md:border-b-0 md:border-r">
+        <button onClick={() => navigate('/')} className="text-left">
+          {shop?.logoBase64 || shop?.logoUrl ? (
+            <img src={shop.logoBase64 || shop.logoUrl} alt={shop.name || ''} className="h-12 w-auto max-w-full object-contain" />
+          ) : (
+            <h1 className="text-lg font-bold text-gray-900 leading-tight">
+              {shop?.name || 'Centro Riparazioni'}
+              {shop?.phone && <span className="block text-[11px] font-normal text-slate-500">{shop.phone}</span>}
+            </h1>
+          )}
+        </button>
+        <nav className="flex flex-wrap gap-1 md:flex-col">
+          <button onClick={() => navigate('/')} className={navClass('/')}>Dashboard</button>
+          <button onClick={() => navigate('/checkin')} className={navClass('/checkin')}>Check-in</button>
+          <button onClick={() => navigate('/clienti')} className={navClass('/clienti')}>Clienti</button>
+          {isAdmin && (
+            <>
+              <button onClick={() => navigate('/utenti')} className={navClass('/utenti')}>Account</button>
+              <button onClick={() => navigate('/impostazioni')} className={navClass('/impostazioni')}>Impostazioni</button>
+            </>
+          )}
+        </nav>
+        <div className="space-y-3 border-t border-gray-200 pt-4 md:mt-auto">
+          <div className="flex items-center gap-3">
+            <Avatar user={user} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold" />
+            <div className="min-w-0 text-sm">
+              <div className="truncate font-medium text-gray-900">{user.name} {user.surname}</div>
+              <div className="text-gray-500 text-xs">{roleSummary(user)}</div>
+            </div>
           </div>
+          <button onClick={handleLogout} className="w-full px-3 py-1.5 text-sm bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors">Esci</button>
         </div>
-      </header>
+      </aside>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {children}
-      </main>
+      <div className="min-w-0 flex-1">
+        {/* Barra superiore */}
+        <header className="flex h-16 items-center gap-4 border-b border-gray-200 bg-white px-6">
+          <div className="min-w-0 flex-1"><GlobalSearch /></div>
+          <StationControl />
+        </header>
+
+        {/* Main Content */}
+        <main className="px-6 py-6">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

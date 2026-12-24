@@ -87,7 +87,7 @@ export default function LabPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div>
       {createPortal(<PrintDocument ticket={ticket} notes={notes} mode={printMode} onReady={ticket.id === id ? autoPrint : undefined} />, document.body)}
       <div className="mb-6">
         <button
@@ -104,6 +104,7 @@ export default function LabPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Colonna Sinistra: Info */}
         <div className="lg:col-span-2 space-y-6">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           {/* Info Cliente */}
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">Cliente</h2>
@@ -156,6 +157,8 @@ export default function LabPage() {
                 </div>
               )}
             </div>
+          </div>
+
           </div>
 
           <WorkItems key={`work-${ticket.id}`} ticket={ticket} onSaved={loadTicket} />

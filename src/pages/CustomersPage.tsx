@@ -26,7 +26,7 @@ function List({ onOpen, selectedId }: { onOpen: (id: string) => void; selectedId
   }, [q]);
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Clienti</h1>
@@ -95,7 +95,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const totals = tickets.reduce<Record<string, number>>((acc, t) => { acc[t.status] = (acc[t.status] ?? 0) + 1; return acc; }, {});
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <button onClick={onClose} className="text-sm font-semibold text-cyan-700 hover:text-cyan-800">← Torna alla lista</button>
       <section className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
         {!editing ? (

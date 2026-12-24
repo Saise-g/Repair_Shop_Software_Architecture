@@ -132,7 +132,7 @@ export default function CheckinPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div>
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-gray-900">Check-in Dispositivo</h1>
         <p className="text-gray-600 mt-1">Registra un nuovo ticket di riparazione</p>
@@ -163,8 +163,8 @@ export default function CheckinPage() {
 
       {/* Step 1: Cliente */}
       {step === 1 && (
-        <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Seleziona o Registra Cliente</h2>
+        <div className="bg-white rounded-lg shadow p-6 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-8">
+          <h2 className="text-xl font-semibold text-gray-900 mb-4 xl:col-span-2">Seleziona o Registra Cliente</h2>
           
           {/* Ricerca cliente esistente */}
           <div className="mb-6">
@@ -204,7 +204,7 @@ export default function CheckinPage() {
             )}
           </div>
 
-          <div className="border-t border-gray-200 pt-6">
+          <div className="border-t border-gray-200 pt-6 xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
             <h3 className="text-lg font-medium text-gray-900 mb-4">Oppure registra nuovo cliente</h3>
             
             <div className="grid grid-cols-2 gap-4">
@@ -282,8 +282,8 @@ export default function CheckinPage() {
 
           <h2 className="text-xl font-semibold text-gray-900 mb-4">Dati Dispositivo</h2>
           
-          <div className="space-y-4">
-            <div>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start">
+            <div className="xl:col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Categoria *
               </label>

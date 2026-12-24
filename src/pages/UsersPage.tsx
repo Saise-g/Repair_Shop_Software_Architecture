@@ -416,7 +416,7 @@ export default function UsersPage() {
         </div>
 
         {(askViewName || views.length > 0) && (
-          <div className="mx-auto mt-2.5 flex max-w-7xl flex-wrap items-center gap-2">
+          <div className="mx-auto mt-2.5 flex flex-wrap items-center gap-2">
             {askViewName && (
               <span className="inline-flex items-center gap-1.5">
                 <input autoFocus value={viewName} onChange={(e) => setViewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveView()}
@@ -438,7 +438,7 @@ export default function UsersPage() {
         )}
 
         {selected.size > 0 && (
-          <div className="mx-auto mt-2.5 flex max-w-7xl flex-wrap items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-white">
+          <div className="mx-auto mt-2.5 flex flex-wrap items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-white">
             <span className="text-xs font-bold">{selected.size} selezionati</span>
             <button type="button" onClick={() => void bulk(false)} className="rounded-md bg-amber-500 px-2.5 py-1 text-xs font-bold text-slate-950 hover:bg-amber-400">Archivia</button>
             <button type="button" onClick={() => void bulk(true)} className="rounded-md bg-emerald-500 px-2.5 py-1 text-xs font-bold text-slate-950 hover:bg-emerald-400">Ripristina</button>
