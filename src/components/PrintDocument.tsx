@@ -4,6 +4,7 @@ import type { Ticket, TicketNote } from '../types';
 import { euro } from '../constants/money';
 import { STATUS_LABEL, formatDay } from '../constants/status';
 import TicketLabel from './TicketLabel';
+import Barcode from './Barcode';
 
 type Shop = {
   name: string; address: string; phone: string; email: string;
@@ -62,6 +63,7 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
           <div className="font-bold uppercase">{isCheckout ? 'Modulo di ritiro' : 'Modulo di accettazione'}</div>
           <div>Ticket n. <span className="font-bold">{ticket.ticketNumber}</span></div>
           <div className="text-[9pt]">Accettato il {new Date(ticket.createdAt).toLocaleString('it-IT')}</div>
+          <div className="mt-1 flex justify-end"><Barcode value={ticket.ticketNumber} height={26} /></div>
         </div>
       </div>
 
