@@ -18,8 +18,8 @@ app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:3000',
   credentials: true,
 }));
-// Il logo in base64 (max 2 MB) supera il limite predefinito di 100 kB
-app.use('/api/settings', express.json({ limit: '3mb' }));
+// Logo (max 2 MB) e loghi dei link recensione (max 512 KB l'uno) in base64 superano il limite predefinito di 100 kB
+app.use('/api/settings', express.json({ limit: '12mb' }));
 app.use(express.json());
 
 // Servire file statici (media caricati)
