@@ -5,6 +5,8 @@ import { AuthRequest, authMiddleware, requireAdmin } from '../middleware/auth.js
 const router = Router();
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const MAX_LOGO_BASE64 = Math.ceil(MAX_LOGO_BYTES * 4 / 3) + 512;
+const MAX_ICON_BYTES = 512 * 1024;
+const MAX_ICON_BASE64 = Math.ceil(MAX_ICON_BYTES * 4 / 3) + 512;
 
 export async function getShopSettings() {
   const s = await prisma.shopSettings.findUnique({ where: { id: 1 } });
@@ -75,6 +77,30 @@ router.patch('/', authMiddleware, requireAdmin, async (req: AuthRequest, res: Re
       Number.isInteger(p.cents) && p.cents >= 0 && p.cents <= 10_000_000);
     if (!valid) return res.status(400).json({ error: 'Prezziario: ogni voce deve avere un nome e un prezzo valido' });
     data.priceList = list.map((p: any) => ({ id: p.id, name: p.name.trim(), cents: p.cents }));
+  }
+  if (body.reviewLinks !== undefined) {
+    const links = body.reviewLinks;
+    const validUrl = (u: unknown) => {
+      if (typeof u !== 'string' || u.length > 500) return false;
+      try { const p = new URL(u); return ['http:', 'https:'].includes(p.protocol); } catch { return false; }
+    };
+    // Il logo di ogni voce arriva da URL o dal PC (base64), come il logo del negozio
+    const validIcon = (l: any) => {
+      if (l.iconBase64 != null && l.iconBase64 !== '') {
+        return typeof l.iconBase64 === 'string' && l.iconBase64.length <= MAX_ICON_BASE64 &&
+          /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(l.iconBase64);
+      }
+      return l.iconUrl == null || l.iconUrl === '' || validUrl(l.iconUrl);
+    };
+    const valid = Array.isArray(links) && links.length <= 10 && links.every((l: any) =>
+      typeof l?.id === 'string' && typeof l.label === 'string' && l.label.trim().length > 0 && l.label.length <= 60 &&
+      validUrl(l.url) && validIcon(l));
+    if (!valid) return res.status(400).json({ error: 'Link recensioni: nome e URL validi; logo da URL http/https o immagine PNG/JPG/WebP/GIF max 512 KB (max 10)' });
+    data.reviewLinks = links.map((l: any) => ({
+      id: l.id, label: l.label.trim(), url: l.url.trim(),
+      iconUrl: l.iconBase64 ? null : (l.iconUrl ? String(l.iconUrl).trim() : null),
+      iconBase64: l.iconBase64 || null,
+    }));
   }
   try {
     await prisma.shopSettings.upsert({ where: { id: 1 }, update: data, create: { id: 1, ...data } });
