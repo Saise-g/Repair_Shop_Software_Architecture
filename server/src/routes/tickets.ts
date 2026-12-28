@@ -22,6 +22,9 @@ async function generateTicketNumber(): Promise<string> {
   return prefix + String(last + 1).padStart(3, '0');
 }
 
+// Data nel formato AAAA-MM-GG
+const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+
 // Lista tutti i ticket
 router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
@@ -54,7 +57,7 @@ router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
           select: { id: true, name: true, surname: true },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ urgent: 'desc' }, { createdAt: 'desc' }],
     });
     res.json(tickets);
   } catch (error) {
@@ -140,7 +143,9 @@ router.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
 // Crea nuovo ticket
 router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const { customerId, categoryId, deviceDescription, issueDescription, quoteCents, quoteItemIds, diagnosisCents, previousTicketId } = req.body;
+    const { customerId, categoryId, deviceDescription, issueDescription, quoteCents, quoteItemIds, diagnosisCents, previousTicketId, urgent, pickupDate } = req.body;
+
+    if (pickupDate && !isDay(pickupDate)) return res.status(400).json({ error: 'Data di ritiro non valida' });
 
     if (!customerId || !categoryId || !deviceDescription || !issueDescription) {
       return res.status(400).json({ error: 'Tutti i campi sono obbligatori' });
@@ -178,6 +183,8 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
             quoteItems,
             diagnosisCents: diagnosisCents || null,
             createdById: req.userId!,
+            urgent: urgent === true,
+            pickupDate: pickupDate || null,
             location: stationOf(req),
             status: 'QUEUE',
           },
@@ -371,6 +378,42 @@ router.patch('/:id/assign', authMiddleware, async (req: AuthRequest, res: Respon
     res.json(ticket);
   } catch (error) {
     console.error('Errore assegnazione ticket:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Urgenza, data di ritiro e descrizione del dispositivo
+router.patch('/:id/details', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { urgent, pickupDate, deviceDescription } = req.body;
+    const data: Prisma.TicketUpdateInput = {};
+    const changes: string[] = [];
+    if (typeof urgent === 'boolean') {
+      data.urgent = urgent;
+      changes.push(urgent ? 'Segnato come urgente' : 'Urgenza rimossa');
+    }
+    if (pickupDate !== undefined) {
+      if (pickupDate !== null && !isDay(pickupDate)) return res.status(400).json({ error: 'Data di ritiro non valida' });
+      data.pickupDate = pickupDate;
+      changes.push(pickupDate ? `Data di ritiro: ${pickupDate.split('-').reverse().join('/')}` : 'Data di ritiro rimossa');
+    }
+    const current = await prisma.ticket.findUnique({ where: { id: req.params.id } });
+    if (!current) return res.status(404).json({ error: 'Ticket non trovato' });
+    if (deviceDescription !== undefined) {
+      if (!req.userRoles?.some((r) => r === 'TECHNICIAN' || r === 'ADMIN')) {
+        return res.status(403).json({ error: 'Solo tecnici e admin possono modificare la descrizione' });
+      }
+      if (typeof deviceDescription !== 'string' || !deviceDescription.trim() || deviceDescription.length > 2000) {
+        return res.status(400).json({ error: 'Descrizione non valida' });
+      }
+      data.deviceDescription = deviceDescription.trim();
+      changes.push(`Descrizione modificata da «${current.deviceDescription}» a «${deviceDescription.trim()}»`);
+    }
+    await prisma.ticket.update({ where: { id: current.id }, data });
+    for (const change of changes) await logAction(current.id, req.userId!, change);
+    res.json({ message: 'Salvato' });
+  } catch (error) {
+    console.error('Errore dettagli ticket:', error);
     res.status(500).json({ error: 'Errore del server' });
   }
 });

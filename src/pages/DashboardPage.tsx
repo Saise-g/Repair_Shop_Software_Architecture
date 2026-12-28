@@ -3,13 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { ticketsApi } from '../services/api';
 import type { Ticket } from '../types';
 import { mediaUrl } from '../services/api';
-import { STATUS_LABEL, STATUS_COLOR, STATUSES, LOCATION_LABEL } from '../constants/status';
+import { STATUS_LABEL, STATUS_COLOR, STATUSES, LOCATION_LABEL, formatDay } from '../constants/status';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [sortBy, setSortBy] = useState<'date' | 'status'>('date');
+  const [ascending, setAscending] = useState(false);
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
   useEffect(() => {
@@ -31,9 +32,16 @@ export default function DashboardPage() {
   const inProgressTickets = tickets.filter(t => t.status === 'IN_PROGRESS');
   const completedTickets = tickets.filter(t => t.status === 'COMPLETED' || t.status === 'WAITING_APPROVAL');
 
-  // I 20 più recenti (l'API li restituisce già per data); per stato, a parità resta l'ordine per data
-  const recent = tickets.slice(0, 20);
-  if (sortBy === 'status') recent.sort((a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status));
+  // Urgenti ancora aperti in cima, poi i 20 più recenti; l'ordine scelto vale in entrambi i gruppi
+  const isUrgent = (t: (typeof tickets)[number]) => !!t.urgent && !['COMPLETED', 'DELIVERED', 'CANCELLED'].includes(t.status);
+  const byDate = (a: (typeof tickets)[number], b: (typeof tickets)[number]) => a.createdAt.localeCompare(b.createdAt);
+  const order = (list: typeof tickets) => [...list].sort((a, b) => {
+    const diff = sortBy === 'status' ? STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || -byDate(a, b) : byDate(a, b);
+    // Predefinito: data dalla più recente, stato da "In coda"
+    return (sortBy === 'date') === ascending ? diff : -diff;
+  });
+  const newest = tickets.filter((t) => !isUrgent(t)).sort((a, b) => -byDate(a, b)).slice(0, 20);
+  const recent = [...order(tickets.filter(isUrgent)), ...order(newest)];
 
   if (loading) {
     return (
@@ -78,8 +86,9 @@ export default function DashboardPage() {
 
       {/* Lista Ticket Recenti */}
       <div className="bg-white rounded-lg shadow">
-        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between gap-4">
+        <div className="px-3 py-4 border-b border-gray-200 flex items-center justify-between gap-4">
           <h2 className="text-xl font-semibold text-gray-900">Ticket Recenti</h2>
+          <div className="flex items-center gap-2">
           <label className="text-sm text-gray-600">
             Ordina per{' '}
             <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'date' | 'status')} className="rounded-md border border-gray-300 px-2 py-1">
@@ -87,28 +96,35 @@ export default function DashboardPage() {
               <option value="status">Stato</option>
             </select>
           </label>
+          <button type="button" onClick={() => setAscending(!ascending)} className="rounded-md border border-gray-300 px-2 py-1 text-sm text-gray-600">
+            {ascending ? '↑ Crescente' : '↓ Decrescente'}
+          </button>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Ticket
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Cliente
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Dispositivo
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Stato
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Posizione
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Data
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Ritiro
                 </th>
               </tr>
             </thead>
@@ -116,33 +132,37 @@ export default function DashboardPage() {
               {recent.map((ticket) => (
                 <tr
                   key={ticket.id}
-                  className="hover:bg-gray-50 cursor-pointer"
+                  className={`hover:bg-gray-50 cursor-pointer ${isUrgent(ticket) ? 'bg-red-50 border-l-4 border-red-500' : ''}`}
                   onClick={() => navigate(`/lab/${ticket.id}`)}
                 >
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">
+                  <td className="px-3 py-4 whitespace-nowrap text-sm font-medium text-blue-600">
                     #{ticket.ticketNumber}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-900">
                     {ticket.customer.name} {ticket.customer.surname}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-600">
                     <span className="flex items-center gap-3">
                       {ticket.media?.[0]
                         ? <img src={mediaUrl(ticket.media[0].filename)} alt="" loading="lazy" className="h-10 w-10 rounded-md object-cover" />
                         : <span className="h-10 w-10 rounded-md bg-gray-100" />}
-                      {ticket.deviceDescription}
+                      <span className="block max-w-[14rem] truncate" title={ticket.deviceDescription}>{ticket.deviceDescription}</span>
                     </span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-3 py-4 whitespace-nowrap">
                     <span className={`px-2 py-1 text-xs font-medium rounded-full ${STATUS_COLOR[ticket.status]}`}>
                       {STATUS_LABEL[ticket.status]}
                     </span>
+                    {isUrgent(ticket) && <span className="ml-2 rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">URGENTE</span>}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-600">
                     {ticket.location ? LOCATION_LABEL[ticket.location] : '—'}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-500">
                     {new Date(ticket.createdAt).toLocaleDateString('it-IT')}
+                  </td>
+                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-600">
+                    {ticket.pickupDate ? formatDay(ticket.pickupDate) : '—'}
                   </td>
                 </tr>
               ))}

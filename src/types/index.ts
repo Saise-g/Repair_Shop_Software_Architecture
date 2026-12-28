@@ -56,6 +56,8 @@ export interface Ticket {
   quoteCents?: number | null;
   diagnosisCents?: number | null;
   location?: 'LAB' | 'FRONTDESK' | null;
+  urgent?: boolean;
+  pickupDate?: string | null;
   workItems?: { name: string; cents: number }[] | null;
   previousTicket?: Ticket | null;
   notes?: TicketNote[];

@@ -76,6 +76,8 @@ model Ticket {
   workItems           Json?
   previousTicketId    String?
   location            String?
+  urgent              Boolean      @default(false)
+  pickupDate          String?
   previousTicket      Ticket?      @relation("Followup", fields: [previousTicketId], references: [id], onDelete: SetNull)
   followups           Ticket[]     @relation("Followup")
   logs                TicketLog[]

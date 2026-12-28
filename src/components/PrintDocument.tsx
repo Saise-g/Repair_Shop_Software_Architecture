@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { settingsApi } from '../services/api';
 import type { Ticket, TicketNote } from '../types';
 import { euro } from '../constants/money';
-import { STATUS_LABEL } from '../constants/status';
+import { STATUS_LABEL, formatDay } from '../constants/status';
+import TicketLabel from './TicketLabel';
 
 type Shop = {
   name: string; address: string; phone: string; email: string;
@@ -64,6 +65,7 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
         </div>
       </div>
 
+      {ticket.pickupDate && <div className="mt-1 text-right font-bold">Data di ritiro prevista: {formatDay(ticket.pickupDate)}</div>}
       <Title n={1}>Dati del cliente</Title>
       <table><tbody>
         <Row label="Nome e cognome" value={`${ticket.customer.name} ${ticket.customer.surname}`} />
@@ -156,12 +158,14 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
 
       <div className="avoid-break mt-8 flex gap-10">
         <div className="flex-1"><div className="h-14" /><div className="border-t border-black pt-1 text-[9pt]">Firma del cliente</div></div>
-        <div className="flex-1"><div className="h-14" /><div className="border-t border-black pt-1 text-[9pt]">Firma dell'operatore - {ticket.createdBy.name} {ticket.createdBy.surname}</div></div>
+        <div className="flex-1"><div className="h-14" /><div className="border-t border-black pt-1 text-[9pt]">Timbro del negozio</div></div>
       </div>
 
+      {isCheckout ? (
       <div className="mt-4 border-t border-black pt-1 text-center text-[8pt]">
         {SHOP.name} - Ticket {ticket.ticketNumber} - documento generato il {new Date().toLocaleString('it-IT')}
       </div>
+      ) : <TicketLabel ticket={ticket} />}
     </div>
   );
 }

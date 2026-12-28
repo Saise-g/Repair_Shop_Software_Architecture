@@ -59,7 +59,14 @@ export default function GlobalSearch() {
   }, [query]);
 
   const go = (h: Hit) => { setOpen(false); setQuery(''); navigate(h.href); };
+  const openScanned = async (number: string) => {
+    const { data } = await api.get('/api/tickets', { params: { q: number } });
+    const hit = (data as any[]).find((t) => t.ticketNumber === number);
+    if (!hit) return;
+    setOpen(false); setQuery(''); inputRef.current?.blur(); navigate(`/lab/${hit.id}`);
+  };
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && /^\d{8}-\d+$/.test(query.trim())) { e.preventDefault(); void openScanned(query.trim()).catch(() => {}); return; }
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, Math.max(results.length - 1, 0))); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
     else if (e.key === 'Enter' && results[active]) { e.preventDefault(); go(results[active]); }
@@ -73,7 +80,8 @@ export default function GlobalSearch() {
             <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
           </svg>
         </span>
-        <input ref={inputRef} value={query} onChange={(e) => { setQuery(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKeyDown}
+        <input ref={inputRef} value={query} onChange={(e) => { // Con tastiera italiana alcuni lettori scrivono ' al posto di -
+            setQuery(e.target.value.replace(/^(\d{8})'/, '$1-')); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKeyDown}
           placeholder="Cerca ticket o cliente… (Ctrl+K)"
           className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-16 text-sm outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-200" />
         <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">Ctrl K</kbd>

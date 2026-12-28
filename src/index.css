@@ -88,3 +88,12 @@
   #print-document.compact .mt-4 { margin-top: 6px; }
   #print-document.compact .h-14 { height: 30px; }
 }
+
+/* Spazio per il tagliando con barcode in fondo all'accettazione */
+@media print {
+  #print-document.compact { font-size: 8.5pt; line-height: 1.2; }
+  #print-document.compact img { height: 34px; }
+  #print-document.compact .mt-8 { margin-top: 10px; }
+  #print-document.compact .h-14 { height: 38px; }
+  #print-document.compact .mt-3 { margin-top: 6px; }
+}

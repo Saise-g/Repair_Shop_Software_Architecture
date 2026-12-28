@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import PrintDocument from '../components/PrintDocument';
 import Photos from '../components/Photos';
 import WorkItems from '../components/WorkItems';
+import DeviceDescription from '../components/DeviceDescription';
 import AdminTicket from '../components/AdminTicket';
 import NotesPanel from '../components/NotesPanel';
 import { euro } from '../constants/money';
@@ -37,9 +38,21 @@ export default function LabPage() {
     }
   };
 
+  const saveDetails = async (data: { urgent?: boolean; pickupDate?: string | null }) => {
+    if (!ticket) return;
+    try { await ticketsApi.setDetails(ticket.id, data); await loadTicket(); }
+    catch (e: any) { window.alert(e.response?.data?.error || 'Salvataggio non riuscito'); }
+  };
+
   const handlePrint = (mode: 'checkin' | 'checkout') => {
     setPrintMode(mode);
-    setTimeout(() => window.print(), 120);
+    setTimeout(async () => {
+      window.print();
+      if (mode !== 'checkout' || !ticket || ticket.status === 'DELIVERED') return;
+      if (!window.confirm(`Segnare il ticket #${ticket.ticketNumber} come ritirato (stato «Consegnato»)?`)) return;
+      try { await ticketsApi.updateStatus(ticket.id, 'DELIVERED'); await loadTicket(); }
+      catch { window.alert('Stato non aggiornato'); }
+    }, 120);
   };
 
   // Dopo il check-in stampa da sola l'accettazione, quando i dati del negozio sono caricati
@@ -139,7 +152,7 @@ export default function LabPage() {
               </div>
               <div>
                 <span className="text-sm text-gray-500">Descrizione:</span>
-                <p className="mt-1 text-gray-900">{ticket.deviceDescription}</p>
+                <DeviceDescription key={ticket.id} ticket={ticket} onSaved={loadTicket} />
               </div>
               <div>
                 <span className="text-sm text-gray-500">Problema:</span>
@@ -204,6 +217,14 @@ export default function LabPage() {
                 <option value="">Non indicata</option>
                 {Object.entries(LOCATION_LABEL).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
               </select>
+            </label>
+            <label className="mt-3 block text-sm text-gray-600">
+              Data di ritiro prevista
+              <input type="date" value={ticket.pickupDate ?? ''} onChange={(e) => void saveDetails({ pickupDate: e.target.value || null })} className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2" />
+            </label>
+            <label className="mt-3 flex items-center gap-2 text-sm font-semibold text-red-700">
+              <input type="checkbox" checked={!!ticket.urgent} onChange={(e) => void saveDetails({ urgent: e.target.checked })} />
+              Lavorazione urgente
             </label>
           </div>
 

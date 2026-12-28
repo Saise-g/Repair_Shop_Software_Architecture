@@ -16,3 +16,6 @@ export const STATUS_COLOR: Record<TicketStatus, string> = {
 export const STATUSES = Object.keys(STATUS_LABEL) as TicketStatus[];
 
 export const LOCATION_LABEL = { LAB: 'In laboratorio', FRONTDESK: 'In negozio' } as const;
+
+// "2026-12-31" -> "31/12/2026"
+export const formatDay = (day: string) => day.split('-').reverse().join('/');
