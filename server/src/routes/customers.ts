@@ -8,8 +8,8 @@ import { AuthRequest, authMiddleware } from '../middleware/auth.js';
 const router = Router();
 
 const customerSelect = {
-  id: true, name: true, surname: true, phone: true, email: true, reviewQrDisabled: true,
-  createdAt: true, updatedAt: true, createdById: true,
+  id: true, name: true, surname: true, phone: true, email: true,
+  createdAt: true, updatedAt: true, createdById: true, noReviews: true,
   _count: { select: { tickets: true } },
 };
 
@@ -66,7 +66,6 @@ const createSchema = z.object({
   surname: z.string().trim().min(1).max(60),
   phone: z.string().trim().min(4).max(30),
   email: z.string().trim().email().optional().or(z.literal('')).or(z.null()),
-  reviewQrDisabled: z.boolean().optional(),
 });
 
 router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
@@ -79,7 +78,7 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
 });
 
 router.patch('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
-  const parsed = createSchema.partial().safeParse(req.body);
+  const parsed = createSchema.partial().extend({ noReviews: z.boolean().optional() }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Dati non validi' });
   try {
     const existing = await prisma.customer.findUnique({ where: { id: req.params.id } });

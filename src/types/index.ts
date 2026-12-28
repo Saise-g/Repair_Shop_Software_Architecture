@@ -20,7 +20,7 @@ export interface Customer {
   surname: string;
   phone: string;
   email?: string;
-  reviewQrDisabled?: boolean;
+  noReviews?: boolean;
 }
 
 export interface Category {
@@ -94,18 +94,17 @@ export interface PriceItem {
   cents: number;
 }
 
-export interface ReviewLink {
-  id: string;
-  label: string;
-  url: string;
-  iconUrl?: string | null;
-  iconBase64?: string | null;
-}
-
 export interface Media {
   id: string;
   filename: string;
   originalName: string;
   type: 'IMAGE' | 'VIDEO';
   uploadedById: string;
+}
+
+export interface ReviewLink {
+  id: string;
+  label: string;
+  url: string;
+  icon: string | null;
 }

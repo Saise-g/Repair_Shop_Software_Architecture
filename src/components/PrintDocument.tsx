@@ -1,21 +1,20 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { toDataURL } from 'qrcode';
+import { useEffect, useState, type ReactNode } from 'react';
 import { settingsApi } from '../services/api';
-import type { Ticket, TicketNote, ReviewLink } from '../types';
+import type { Ticket, TicketNote } from '../types';
 import { euro } from '../constants/money';
 import { STATUS_LABEL, formatDay } from '../constants/status';
 import TicketLabel from './TicketLabel';
 import Barcode from './Barcode';
+import ReviewQr from './ReviewQr';
 
 type Shop = {
   name: string; address: string; phone: string; email: string;
   vat: string; custodyDays: number | string;
-  logoUrl?: string | null; logoBase64?: string | null;
-  reviewLinks?: ReviewLink[];
+  logoUrl?: string | null; logoBase64?: string | null; reviewLinks?: import('../types').ReviewLink[];
 };
 const FALLBACK: Shop = { name: 'Centro Riparazioni', address: '', phone: '', email: '', vat: '', custodyDays: 90 };
 
-function useShop(): { shop: Shop; ready: boolean } {
+function useShop(onReady?: () => void): Shop {
   const [ready, setReady] = useState(false);
   const [shop, setShop] = useState<Shop>(FALLBACK);
   useEffect(() => {
@@ -25,14 +24,14 @@ function useShop(): { shop: Shop; ready: boolean } {
         setShop({
           name: d.name || FALLBACK.name, address: d.address || '', phone: d.phone || '',
           email: d.email || '', vat: d.vat || '', custodyDays: d.custodyDays ?? 90,
-          logoUrl: d.logoUrl, logoBase64: d.logoBase64,
-          reviewLinks: Array.isArray(d.reviewLinks) ? d.reviewLinks : [],
+          logoUrl: d.logoUrl, logoBase64: d.logoBase64, reviewLinks: d.reviewLinks ?? [],
         });
       } catch {}
       setReady(true);
     })();
   }, []);
-  return { shop, ready };
+  useEffect(() => { if (ready) onReady?.(); }, [ready, onReady]);
+  return shop;
 }
 
 export type PrintMode = 'checkin' | 'checkout';
@@ -45,39 +44,14 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
 }
 
 export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket: Ticket; notes: TicketNote[]; mode: PrintMode; onReady?: () => void }) {
-  const { shop: SHOP, ready: shopReady } = useShop();
+  const SHOP = useShop(onReady);
   const workItems = ticket.workItems ?? [];
   const isCheckout = mode === 'checkout';
   const clientNotes = notes.filter((n) => !n.isInternal);
   const logoSrc = SHOP.logoBase64 || SHOP.logoUrl || null;
 
-  // QR recensioni: generati al montaggio, così sono già pronti quando si stampa il ritiro.
-  // Si disattivano per singolo cliente dall'anagrafica (es. esperienza negativa).
-  const reviewLinks = ticket.customer?.reviewQrDisabled ? [] : (SHOP.reviewLinks ?? []).filter((l) => l.url);
-  const [qrCodes, setQrCodes] = useState<Record<string, string>>({});
-  const [qrReady, setQrReady] = useState(false);
-  useEffect(() => {
-    let stale = false;
-    if (reviewLinks.length === 0) { setQrCodes({}); setQrReady(true); return; }
-    setQrReady(false);
-    (async () => {
-      const entries = await Promise.all(reviewLinks.map(async (l) => {
-        try { return [l.id, await toDataURL(l.url, { margin: 1, width: 240 })] as const; }
-        catch { return [l.id, ''] as const; }
-      }));
-      if (!stale) { setQrCodes(Object.fromEntries(entries)); setQrReady(true); }
-    })();
-    return () => { stale = true; };
-  }, [SHOP.reviewLinks, ticket.customer?.reviewQrDisabled]);
-
-  // Stampa automatica solo quando dati del negozio e QR sono pronti
-  const readyFired = useRef(false);
-  useEffect(() => {
-    if (shopReady && qrReady && !readyFired.current) { readyFired.current = true; onReady?.(); }
-  }, [shopReady, qrReady, onReady]);
-
   return (
-    <div id="print-document" className={`bg-white text-black ${isCheckout ? '' : 'compact'}`}>
+    <div id="print-document" className="bg-white text-black compact">
       {logoSrc && <div className="mb-3 flex justify-center"><img src={logoSrc} alt="" className="h-20 w-auto max-w-[240px] object-contain" /></div>}
       <div className="flex items-start justify-between border-b-2 border-black pb-2">
         <div>
@@ -190,32 +164,13 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
         <div className="flex-1"><div className="h-14" /><div className="border-t border-black pt-1 text-[9pt]">Timbro del negozio</div></div>
       </div>
 
-      {isCheckout && reviewLinks.length > 0 && (
-        <div className="avoid-break mt-6 border-t border-black pt-3 text-center">
-          <div className="text-[10pt] font-bold uppercase">La tua opinione conta: lasciaci una recensione</div>
-          <div className="mt-2 flex flex-wrap items-start justify-center gap-8">
-            {reviewLinks.map((l) => {
-              const iconSrc = l.iconBase64 || l.iconUrl;
-              return (
-                <div key={l.id} className="flex w-[40mm] flex-col items-center">
-                  {qrCodes[l.id] && <img src={qrCodes[l.id]} alt={`Recensione ${l.label}`} className="h-[30mm] w-[30mm]" />}
-                  <div className="mt-1 flex items-center gap-1 text-[9pt] font-bold">
-                    {iconSrc && <img src={iconSrc} alt="" className="h-4 w-4 object-contain" />}
-                    {l.label}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <p className="mt-1 text-[8pt]">Inquadra il QR con la fotocamera del telefono.</p>
-        </div>
-      )}
+      {isCheckout && !ticket.customer?.noReviews && !!SHOP.reviewLinks?.length && <ReviewQr links={SHOP.reviewLinks} />}
 
       {isCheckout ? (
       <div className="mt-4 border-t border-black pt-1 text-center text-[8pt]">
         {SHOP.name} - Ticket {ticket.ticketNumber} - documento generato il {new Date().toLocaleString('it-IT')}
       </div>
-      ) : <TicketLabel ticket={ticket} logoSrc={logoSrc} />}
+      ) : <TicketLabel ticket={ticket} />}
     </div>
   );
 }

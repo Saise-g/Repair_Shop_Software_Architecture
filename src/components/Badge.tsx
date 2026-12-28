@@ -5,27 +5,36 @@ import Avatar from './Avatar';
 import { settingsApi } from '../services/api';
 import type { User } from '../types';
 
-// Badge in formato tessera (86 × 54 mm) con barcode CODE128
+// Badge verticale (54 × 86 mm) con barcode CODE128
 export default function BadgePrint({ user, onClose }: { user: User; onClose: () => void }) {
   const svg = useRef<SVGSVGElement>(null);
-  const [shop, setShop] = useState<string | null>(null);
-  useEffect(() => { settingsApi.get().then((s) => setShop(s.name || 'Centro Riparazioni')).catch(() => setShop('Centro Riparazioni')); }, []);
+  const [shop, setShop] = useState<{ name: string; logo?: string | null } | null>(null);
+  useEffect(() => {
+    settingsApi.get()
+      .then((s) => setShop({ name: s.name || 'Centro Riparazioni', logo: s.logoBase64 || s.logoUrl }))
+      .catch(() => setShop({ name: 'Centro Riparazioni' }));
+  }, []);
   useEffect(() => {
     if (shop === null || !svg.current) return;
     JsBarcode(svg.current, user.barcode!, { format: 'CODE128', height: 40, width: 1.6, fontSize: 12, margin: 0 });
-    const t = window.setTimeout(() => { window.print(); onClose(); }, 300);
-    return () => window.clearTimeout(t);
+    let cancelled = false;
+    // Attende le immagini (un logo da URL può metterci più di un istante)
+    const images = Array.from(document.querySelectorAll<HTMLImageElement>('#badge-document img'));
+    void Promise.all(images.map((i) => i.decode().catch(() => {}))).then(() => {
+      if (!cancelled) { window.print(); onClose(); }
+    });
+    return () => { cancelled = true; };
   }, [shop, user, onClose]);
 
   return createPortal(
     <div id="badge-document">
-      <div style={{ width: '86mm', height: '54mm', border: '1px solid #000', borderRadius: '3mm', padding: '4mm', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-        <strong>{shop}</strong>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4mm' }}>
-          <Avatar user={user} className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-black text-xl font-bold" />
-          <strong>{user.name} {user.surname}</strong>
-        </div>
-        <svg ref={svg} style={{ maxWidth: '100%', alignSelf: 'center' }} />
+      <div style={{ width: '54mm', height: '86mm', border: '1px solid #000', borderRadius: '3mm', padding: '4mm', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', textAlign: 'center' }}>
+        {shop?.logo
+          ? <img src={shop.logo} alt={shop.name} style={{ height: '16mm', maxWidth: '100%', objectFit: 'contain' }} />
+          : <strong>{shop?.name}</strong>}
+        <Avatar user={user} className="flex h-28 w-28 shrink-0 items-center justify-center rounded-lg border border-black text-3xl font-bold" />
+        <strong style={{ fontSize: '12pt', lineHeight: 1.2 }}>{user.name} {user.surname}</strong>
+        <svg ref={svg} style={{ maxWidth: '100%', height: 'auto' }} />
       </div>
     </div>,
     document.body,

@@ -42,8 +42,8 @@ model Customer {
   surname   String
   phone     String
   email     String?
-  reviewQrDisabled Boolean @default(false)
   createdById String?
+  noReviews Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

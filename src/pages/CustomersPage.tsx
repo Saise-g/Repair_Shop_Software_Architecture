@@ -67,12 +67,12 @@ function List({ onOpen, selectedId }: { onOpen: (id: string) => void; selectedId
 }
 
 function Detail({ id, onClose }: { id: string; onClose: () => void }) {
+  const navigate = useNavigate();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<any>(null);
   const [saving, setSaving] = useState(false);
-  const navigate = useNavigate();
   const load = async () => {
     setLoading(true);
     try { const r = await customersApi.getById(id); setData(r); setDraft({ name: r.name, surname: r.surname, phone: r.phone, email: r.email ?? '' }); }
@@ -86,15 +86,14 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
     try { await customersApi.remove(id); onClose(); }
     catch (e: any) { window.alert(e.response?.data?.error || 'Eliminazione non riuscita'); }
   };
+  const toggleReviews = async (noReviews: boolean) => {
+    try { await customersApi.update(id, { noReviews }); setData((d: any) => ({ ...d, noReviews })); }
+    catch { window.alert('Salvataggio non riuscito'); }
+  };
   const saveEdit = async () => {
     setSaving(true);
     try { const updated = await customersApi.update(id, { name: draft.name, surname: draft.surname, phone: draft.phone, email: draft.email || null }); setData((d: any) => ({ ...d, ...updated })); setEditing(false); }
     finally { setSaving(false); }
-  };
-  // QR recensioni sul foglio di ritiro: si disattivano per i clienti scontenti
-  const toggleQr = async () => {
-    try { const updated = await customersApi.update(id, { reviewQrDisabled: !data.reviewQrDisabled }); setData((d: any) => ({ ...d, ...updated })); }
-    catch (e: any) { window.alert(e.response?.data?.error || 'Aggiornamento non riuscito'); }
   };
   if (loading || !data) return <div className="py-10 text-center text-slate-500">Caricamento…</div>;
   const tickets: any[] = data.tickets ?? [];
@@ -116,16 +115,16 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
                 </div>
               </div>
               <div className="flex gap-2">
-                <button onClick={toggleQr} title="Attiva/disattiva i QR recensione sul foglio di ritiro di questo cliente"
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${data.reviewQrDisabled ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}>
-                  {data.reviewQrDisabled ? 'QR recensioni: OFF' : 'QR recensioni: ON'}
-                </button>
                 <button onClick={() => setEditing(true)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Modifica</button>
                 {canDelete(data.createdById) && (
                   <button onClick={remove} className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">Elimina</button>
                 )}
               </div>
             </div>
+            <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={!!data.noReviews} onChange={(e) => void toggleReviews(e.target.checked)} />
+              Non stampare i QR delle recensioni per questo cliente
+            </label>
             <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-lg bg-slate-50 px-3 py-2">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ticket totali</div>
@@ -171,25 +170,21 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
           <ul className="divide-y divide-slate-100">
             {tickets.map((t: any) => (
               <li key={t.id}>
-                <button type="button" onClick={() => navigate(`/lab/${t.id}`)} title="Apri il ticket"
-                  className="block w-full cursor-pointer rounded-lg px-2 py-3 text-left transition hover:bg-cyan-50">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="font-mono text-sm font-bold text-slate-900">#{t.ticketNumber}</span>
-                      <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${STATUS_COLOR[t.status as TicketStatus]}`}>{STATUS_LABEL[t.status as TicketStatus] ?? t.status}</span>
-                      <span className="ml-2 text-sm text-slate-600">{t.category?.name}</span>
-                    </div>
-                    <span className="text-xs text-slate-400">{fmt(t.createdAt)}</span>
+                <button type="button" onClick={() => navigate(`/lab/${t.id}`)} title="Apri il ticket" className="block w-full rounded-lg px-2 py-3 text-left hover:bg-slate-50">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-mono text-sm font-bold text-slate-900">#{t.ticketNumber}</span>
+                    <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${STATUS_COLOR[t.status as TicketStatus]}`}>{STATUS_LABEL[t.status as TicketStatus] ?? t.status}</span>
+                    <span className="ml-2 text-sm text-slate-600">{t.category?.name}</span>
                   </div>
-                  <div className="mt-1 text-sm text-slate-700">{t.deviceDescription}</div>
-                  <div className="mt-0.5 text-xs text-slate-500">
-                    Problema: {t.issueDescription}
-                    {t.assignedTo && ` · assegnato a ${t.assignedTo.name} ${t.assignedTo.surname}`}
-                  </div>
-                  <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-                    <span>{t._count?.notes ?? 0} note · {t._count?.media ?? 0} allegati</span>
-                    <span className="font-bold text-cyan-700">Apri →</span>
-                  </div>
+                  <span className="text-xs text-slate-400">{fmt(t.createdAt)}</span>
+                </div>
+                <div className="mt-1 text-sm text-slate-700">{t.deviceDescription}</div>
+                <div className="mt-0.5 text-xs text-slate-500">
+                  Problema: {t.issueDescription}
+                  {t.assignedTo && ` · assegnato a ${t.assignedTo.name} ${t.assignedTo.surname}`}
+                </div>
+                <div className="mt-1 text-[11px] text-slate-400">{t._count?.notes ?? 0} note · {t._count?.media ?? 0} allegati</div>
                 </button>
               </li>
             ))}
