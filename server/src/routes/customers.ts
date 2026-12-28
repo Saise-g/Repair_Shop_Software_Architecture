@@ -8,7 +8,7 @@ import { AuthRequest, authMiddleware } from '../middleware/auth.js';
 const router = Router();
 
 const customerSelect = {
-  id: true, name: true, surname: true, phone: true, email: true, reviewQrDisabled: true,
+  id: true, name: true, surname: true, phone: true, email: true,
   createdAt: true, updatedAt: true, createdById: true,
   _count: { select: { tickets: true } },
 };
@@ -66,7 +66,6 @@ const createSchema = z.object({
   surname: z.string().trim().min(1).max(60),
   phone: z.string().trim().min(4).max(30),
   email: z.string().trim().email().optional().or(z.literal('')).or(z.null()),
-  reviewQrDisabled: z.boolean().optional(),
 });
 
 router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {

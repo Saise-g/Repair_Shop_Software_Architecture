@@ -42,7 +42,6 @@ model Customer {
   surname   String
   phone     String
   email     String?
-  reviewQrDisabled Boolean @default(false)
   createdById String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -181,7 +180,6 @@ model ShopSettings {
   logoUrl      String?
   logoBase64   String?  @db.Text
   priceList    Json     @default("[]")
-  reviewLinks  Json     @default("[]")
   updatedAt    DateTime @updatedAt
 }
 

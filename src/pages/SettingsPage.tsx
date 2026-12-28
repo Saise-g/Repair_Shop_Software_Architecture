@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { settingsApi } from '../services/api';
-import type { PriceItem, ReviewLink } from '../types';
+import type { PriceItem } from '../types';
 
 type Settings = {
   id: number; name: string; address: string; phone: string; email: string;
   vat: string; custodyDays: number; logoUrl: string | null; logoBase64: string | null; updatedAt: string; priceList: PriceItem[];
-  reviewLinks?: ReviewLink[];
 };
 
 function LogoPreview({ settings }: { settings: Settings }) {
@@ -24,7 +23,6 @@ export default function SettingsPage() {
   const [logoMode, setLogoMode] = useState<'url' | 'upload' | 'none'>('none');
   const [urlDraft, setUrlDraft] = useState('');
   const [uploadError, setUploadError] = useState('');
-  const [reviewError, setReviewError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -55,23 +53,10 @@ export default function SettingsPage() {
   const clearLogo = () => { setDraft((d) => d ? { ...d, logoBase64: null, logoUrl: null } : d); setLogoMode('none'); setUrlDraft(''); if (fileRef.current) fileRef.current.value = ''; };
   const applyUrl = () => { if (!urlDraft.trim()) { setUploadError('Inserisci un URL'); return; } setDraft((d) => d ? { ...d, logoUrl: urlDraft.trim(), logoBase64: null } : d); setUploadError(''); };
 
-  // Logo di un link recensione: caricato dal PC (max 512 KB) o indicato con un URL, come il logo del negozio
-  const onPickIcon = (linkId: string, file: File) => {
-    setReviewError('');
-    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) { setReviewError('Logo recensione: solo immagini PNG, JPG, WebP o GIF'); return; }
-    if (file.size > 512 * 1024) { setReviewError('Logo recensione troppo grande (max 512 KB)'); return; }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const b64 = String(reader.result);
-      setDraft((d) => d ? { ...d, reviewLinks: (d.reviewLinks ?? []).map((x) => x.id === linkId ? { ...x, iconBase64: b64, iconUrl: null } : x) } : d);
-    };
-    reader.readAsDataURL(file);
-  };
-
   const save = async () => {
     setSaving(true); setError(''); setOk('');
     try {
-      const payload: Record<string, unknown> = { name: draft.name, address: draft.address, phone: draft.phone, email: draft.email ?? '', vat: draft.vat, custodyDays: draft.custodyDays, priceList: draft.priceList, reviewLinks: (draft.reviewLinks ?? []).filter((l) => l.label.trim() && l.url.trim()) };
+      const payload: Record<string, unknown> = { name: draft.name, address: draft.address, phone: draft.phone, email: draft.email ?? '', vat: draft.vat, custodyDays: draft.custodyDays, priceList: draft.priceList };
       if (logoMode === 'upload') { payload.logoBase64 = draft.logoBase64; payload.logoUrl = null; }
       else if (logoMode === 'url') { payload.logoUrl = draft.logoUrl; payload.logoBase64 = null; }
       else { payload.logoUrl = null; payload.logoBase64 = null; }
@@ -134,38 +119,6 @@ export default function SettingsPage() {
           })}
           {/* crypto.randomUUID non è disponibile su http://<IP> */}
           <button type="button" onClick={() => update('priceList', [...draft.priceList, { id: `${Date.now()}-${Math.random()}`, name: '', cents: 0 }])} className="mt-3 block text-sm font-bold text-cyan-700">+ Aggiungi voce</button>
-        </div>
-        <div className="border-t border-slate-200 pt-6">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">QR recensioni (foglio di ritiro)</div>
-          <p className="mt-1 text-[11px] text-slate-500">Compaiono in fondo al modulo di ritiro. Il logo di ogni voce si carica dal PC (PNG, JPG, WebP o GIF, max 512 KB) o si indica con un URL. I QR si possono disattivare per singolo cliente dalla sua anagrafica. Le voci incomplete non vengono salvate.</p>
-          {(draft.reviewLinks ?? []).map((l) => {
-            const links = draft.reviewLinks ?? [];
-            const change = (patch: Partial<ReviewLink>) => update('reviewLinks', links.map((x) => x.id === l.id ? { ...x, ...patch } : x));
-            const iconSrc = l.iconBase64 || l.iconUrl;
-            return (
-              <div key={l.id} className="mt-2 rounded-lg border border-slate-200 p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {iconSrc
-                    ? <img src={iconSrc} alt="" className="h-8 w-8 rounded border border-slate-200 bg-white object-contain" />
-                    : <div className="flex h-8 w-8 items-center justify-center rounded border border-dashed border-slate-300 text-[8px] font-bold uppercase text-slate-400">Logo</div>}
-                  <input value={l.label} onChange={(e) => change({ label: e.target.value })} placeholder="Nome (es. Google Maps)" className="w-44 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                  <input value={l.url} onChange={(e) => change({ url: e.target.value })} placeholder="Link recensione (https://g.page/r/...)" className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm" />
-                  <button type="button" onClick={() => update('reviewLinks', links.filter((x) => x.id !== l.id))} className="text-xs font-bold text-rose-600">Rimuovi</button>
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <input value={l.iconUrl ?? ''} onChange={(e) => change({ iconUrl: e.target.value, iconBase64: null })} placeholder="URL del logo (https://...)" className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs" />
-                  <label className="cursor-pointer rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200">
-                    Carica dal PC
-                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onPickIcon(l.id, f); e.target.value = ''; }} />
-                  </label>
-                  {iconSrc && <button type="button" onClick={() => change({ iconUrl: null, iconBase64: null })} className="text-xs font-bold text-rose-600">Rimuovi logo</button>}
-                </div>
-              </div>
-            );
-          })}
-          {reviewError && <p className="mt-2 rounded-md bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">{reviewError}</p>}
-          {/* crypto.randomUUID non è disponibile su http://<IP> */}
-          <button type="button" onClick={() => update('reviewLinks', [...(draft.reviewLinks ?? []), { id: `${Date.now()}-${Math.random()}`, label: '', url: '', iconUrl: null, iconBase64: null }])} className="mt-3 block text-sm font-bold text-cyan-700">+ Aggiungi link recensione</button>
         </div>
         <div className="border-t border-slate-200 pt-6">
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">Logo</label>

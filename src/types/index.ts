@@ -20,7 +20,6 @@ export interface Customer {
   surname: string;
   phone: string;
   email?: string;
-  reviewQrDisabled?: boolean;
 }
 
 export interface Category {
@@ -92,14 +91,6 @@ export interface PriceItem {
   id: string;
   name: string;
   cents: number;
-}
-
-export interface ReviewLink {
-  id: string;
-  label: string;
-  url: string;
-  iconUrl?: string | null;
-  iconBase64?: string | null;
 }
 
 export interface Media {
