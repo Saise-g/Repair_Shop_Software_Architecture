@@ -23,8 +23,14 @@ app.use((_req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
   next();
 });
+// Indirizzi da cui si può aprire il sito: localhost più quelli in HOST_IP (separati da virgola)
+const list = (value?: string) => (value ?? '').split(',').map((v) => v.trim()).filter(Boolean);
+const origins = [
+  ...['localhost', ...list(process.env.HOST_IP)].map((host) => `http://${host}:3000`),
+  ...list(process.env.FRONTEND_URL),
+];
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: origins,
   credentials: true,
 }));
 // Il logo in base64 (max 2 MB) supera il limite predefinito di 100 kB

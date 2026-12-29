@@ -1,7 +1,8 @@
 import axios from 'axios';
 import type { LoginCredentials, AuthResponse } from '../types';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+// Il backend sta sulla stessa macchina da cui si è aperto il sito, qualunque indirizzo si usi
+const API_URL = import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:4000`;
 
 const api = axios.create({
   baseURL: API_URL,

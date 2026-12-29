@@ -67,19 +67,13 @@ npm run dev
 
 ## Accesso da un altro computer della rete
 
-La configurazione iniziale funziona solo con `localhost`. Se apri il sito tramite l'IP della macchina che lo ospita (es. `http://192.168.1.50:3000`) compare «Credenziali non valide», anche se sono corrette.
-
-Nella cartella principale crea un file `.env` (o aggiungi la riga a quello esistente) con l'IP della macchina che ospita il sito:
+Nel file `.env` nella cartella principale indica gli indirizzi della macchina che ospita il sito, separati da virgola e senza `http://`:
 
 ```
-HOST_IP=<IP_DELLA_MACCHINA>
+HOST_IP=192.168.1.50,100.64.0.10
 ```
 
-Poi applica la modifica con `docker compose up -d` e ricarica la pagina con Ctrl+F5. Il file `.env` è ignorato da Git, quindi l'IP non viene pubblicato. Senza `HOST_IP` il sistema usa `localhost`.
-
-- Da questo momento usa sempre l'indirizzo con l'IP, anche sulla macchina stessa.
-- Prenota l'IP nel router, così non cambia.
-- Controlla che nessun account usi password deboli: il sito è accessibile a tutta la rete.
+Poi esegui `docker compose up -d` e apri `http://<indirizzo>:3000`. `localhost` funziona sempre. Il file `.env` non deve contenere `VITE_API_URL` ed è ignorato da Git.
 
 ## Account, badge e password
 
