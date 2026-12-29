@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import api from '../services/api';
 import StationControl from '../components/Station';
-import { touch } from '../services/session';
+import { touch, setIdleSeconds } from '../services/session';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authApi } from '../services/api';
@@ -9,7 +9,7 @@ import { authApi } from '../services/api';
 export default function LoginPage() {
   const [shop, setShop] = useState<{ name: string; logo: string | null } | null>(null);
   useEffect(() => {
-    api.get('/api/settings/public').then((r) => setShop(r.data)).catch(() => setShop({ name: 'Centro Riparazioni', logo: null }));
+    api.get('/api/settings/public').then((r) => { setIdleSeconds(r.data.idleSeconds); setShop(r.data); }).catch(() => setShop({ name: 'Centro Riparazioni', logo: null }));
   }, []);
   const navigate = useNavigate();
   const [mode, setMode] = useState<'credentials' | 'barcode'>('barcode');

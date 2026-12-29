@@ -182,6 +182,7 @@ model ShopSettings {
   email        String   @default("")
   vat          String   @default("")
   custodyDays  Int      @default(90)
+  idleSeconds  Int      @default(30)
   logoUrl      String?
   logoBase64   String?  @db.Text
   priceList    Json     @default("[]")

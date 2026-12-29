@@ -196,17 +196,6 @@ export default function CheckinPage() {
         <div className="bg-white rounded-lg shadow p-6 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-8">
           <h2 className="text-xl font-semibold text-gray-900 mb-4 xl:col-span-2">Seleziona o Registra Cliente</h2>
           
-          {/* Rientro di una riparazione */}
-          <div className="mb-6 rounded-md border border-amber-200 bg-amber-50 p-4 xl:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Rientro di una riparazione: inserisci o scansiona il numero del ticket</label>
-            <div className="flex gap-2">
-              <input value={returnNumber} onChange={(e) => setReturnNumber(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') void handleReturn(); }}
-                placeholder="20260101-001" className="w-64 rounded-md border border-gray-300 bg-white px-3 py-2" />
-              <button type="button" onClick={() => void handleReturn()} className="rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">Apri rientro</button>
-            </div>
-          </div>
-
           {/* Ricerca cliente esistente */}
           <div className="mb-6">
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -305,6 +294,16 @@ export default function CheckinPage() {
             >
               {loading ? 'Creazione...' : 'Continua'}
             </button>
+          </div>
+          {/* Rientro di una riparazione */}
+          <div className="mt-6 rounded-md border border-amber-200 bg-amber-50 p-4 xl:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 mb-2">Rientro di una riparazione: inserisci o scansiona il numero del ticket</label>
+            <div className="flex gap-2">
+              <input value={returnNumber} onChange={(e) => setReturnNumber(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') void handleReturn(); }}
+                placeholder="20260101-001" className="w-64 rounded-md border border-gray-300 bg-white px-3 py-2" />
+              <button type="button" onClick={() => void handleReturn()} className="rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">Apri rientro</button>
+            </div>
           </div>
         </div>
       )}

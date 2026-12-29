@@ -15,8 +15,8 @@ export async function getShopSettings() {
 // Senza login: solo nome e logo, per la schermata di accesso
 router.get('/public', async (_req, res: Response) => {
   try {
-    const s = await prisma.shopSettings.findUnique({ where: { id: 1 }, select: { name: true, logoBase64: true, logoUrl: true } });
-    res.json({ name: s?.name || 'Centro Riparazioni', logo: s?.logoBase64 || s?.logoUrl || null });
+    const s = await prisma.shopSettings.findUnique({ where: { id: 1 }, select: { name: true, logoBase64: true, logoUrl: true, idleSeconds: true } });
+    res.json({ name: s?.name || 'Centro Riparazioni', logo: s?.logoBase64 || s?.logoUrl || null, idleSeconds: s?.idleSeconds ?? 30 });
   } catch (error) {
     console.error('Errore impostazioni pubbliche:', error);
     res.status(500).json({ error: 'Errore del server' });
@@ -56,6 +56,11 @@ router.patch('/', authMiddleware, requireAdmin, async (req: AuthRequest, res: Re
     const n = Number(body.custodyDays);
     if (!Number.isFinite(n) || n < 1 || n > 3650) return res.status(400).json({ error: 'Giorni custodia: 1-3650' });
     data.custodyDays = Math.floor(n);
+  }
+  if (body.idleSeconds !== undefined) {
+    const n = Number(body.idleSeconds);
+    if (!Number.isInteger(n) || n < 10 || n > 3600) return res.status(400).json({ error: 'Logout automatico: da 10 a 3600 secondi' });
+    data.idleSeconds = n;
   }
   if (body.logoUrl === null || typeof body.logoUrl === 'string') {
     const u = body.logoUrl;

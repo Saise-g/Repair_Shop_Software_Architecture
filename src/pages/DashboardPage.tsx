@@ -11,6 +11,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [sortBy, setSortBy] = useState<'date' | 'status'>('date');
   const [ascending, setAscending] = useState(true);
+  const [onlyToCall, setOnlyToCall] = useState(false);
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
   useEffect(() => {
@@ -32,14 +33,23 @@ export default function DashboardPage() {
   const inProgressTickets = tickets.filter(t => t.status === 'IN_PROGRESS');
   const completedTickets = tickets.filter(t => t.status === 'COMPLETED' || t.status === 'WAITING_APPROVAL');
 
-  // FIFO: dalla riparazione più vecchia; le urgenti ancora aperte restano in cima
-  const isUrgent = (t: Ticket) => !!t.urgent && !['COMPLETED', 'CANCELLED'].includes(t.status);
+  // FIFO: dalla riparazione più vecchia. In cima le urgenti, poi quelle assegnate a chi è collegato
+  const isOpen = (t: Ticket) => !['COMPLETED', 'CANCELLED'].includes(t.status);
+  const isUrgent = (t: Ticket) => !!t.urgent && isOpen(t);
+  const isMine = (t: Ticket) => t.assignedTo?.id === user.id && isOpen(t);
   const order = (list: Ticket[]) => [...list].sort((a, b) => {
     const byDate = a.createdAt.localeCompare(b.createdAt);
     const diff = sortBy === 'status' ? STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || byDate : byDate;
     return ascending ? diff : -diff;
   });
-  const recent = [...order(tickets.filter(isUrgent)), ...order(tickets.filter((t) => !isUrgent(t)))];
+  // Da richiamare: l'ultima chiamata è rimasta senza risposta
+  const toCall = tickets.filter((t) => t.callStatus === 'NO');
+  const shown = onlyToCall ? toCall : tickets;
+  const recent = [
+    ...order(shown.filter(isUrgent)),
+    ...order(shown.filter((t) => !isUrgent(t) && isMine(t))),
+    ...order(shown.filter((t) => !isUrgent(t) && !isMine(t))),
+  ];
 
   if (loading) {
     return (
@@ -67,7 +77,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Statistiche */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="bg-white rounded-lg shadow p-6">
           <div className="text-sm font-medium text-gray-500">Ticket Attivi</div>
           <div className="text-3xl font-bold text-gray-900 mt-2">{activeTickets.length}</div>
@@ -76,6 +86,11 @@ export default function DashboardPage() {
           <div className="text-sm font-medium text-gray-500">In Lavorazione</div>
           <div className="text-3xl font-bold text-blue-600 mt-2">{inProgressTickets.length}</div>
         </div>
+        <button type="button" onClick={() => setOnlyToCall(!onlyToCall)} aria-pressed={onlyToCall}
+          className={`rounded-lg p-6 text-left shadow ${onlyToCall ? 'bg-amber-50 ring-2 ring-amber-500' : 'bg-white hover:bg-amber-50'}`}>
+          <div className="text-sm font-medium text-gray-500">Da chiamare{onlyToCall && ' · clicca per vedere tutti'}</div>
+          <div className="text-3xl font-bold text-amber-600 mt-2">{toCall.length}</div>
+        </button>
         <div className="bg-white rounded-lg shadow p-6">
           <div className="text-sm font-medium text-gray-500">Completati</div>
           <div className="text-3xl font-bold text-green-600 mt-2">{completedTickets.length}</div>
@@ -116,6 +131,9 @@ export default function DashboardPage() {
                   Stato
                 </th>
                 <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Tecnico
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Posizione
                 </th>
                 <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -130,7 +148,7 @@ export default function DashboardPage() {
               {recent.map((ticket) => (
                 <tr
                   key={ticket.id}
-                  className={`hover:bg-gray-50 cursor-pointer ${isUrgent(ticket) ? 'bg-red-50 border-l-4 border-red-500' : ''}`}
+                  className={`hover:bg-gray-50 cursor-pointer ${isUrgent(ticket) ? 'bg-red-50 border-l-4 border-red-500' : isMine(ticket) ? 'bg-blue-50 border-l-4 border-blue-500' : ''}`}
                   onClick={() => navigate(`/lab/${ticket.id}`)}
                 >
                   <td className="px-3 py-4 whitespace-nowrap text-sm font-medium text-blue-600">
@@ -144,7 +162,7 @@ export default function DashboardPage() {
                       {ticket.media?.[0]
                         ? <img src={mediaUrl(ticket.media[0].url)} alt="" loading="lazy" className="h-10 w-10 rounded-md object-cover" />
                         : <span className="h-10 w-10 rounded-md bg-gray-100" />}
-                      <span className="block max-w-[14rem] truncate" title={ticket.deviceDescription}>{ticket.deviceDescription}</span>
+                      <span className="block max-w-[11rem] truncate" title={ticket.deviceDescription}>{ticket.deviceDescription}</span>
                     </span>
                   </td>
                   <td className="px-3 py-4 whitespace-nowrap">
@@ -152,6 +170,10 @@ export default function DashboardPage() {
                       {STATUS_LABEL[ticket.status]}
                     </span>
                     {isUrgent(ticket) && <span className="ml-2 rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">URGENTE</span>}
+                    {ticket.callStatus === 'NO' && <span className="ml-2 rounded-full bg-amber-500 px-2 py-1 text-xs font-bold text-white">DA CHIAMARE</span>}
+                  </td>
+                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-600">
+                    {ticket.assignedTo ? `${ticket.assignedTo.name} ${ticket.assignedTo.surname}` : '—'}
                   </td>
                   <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-600">
                     {ticket.location ? LOCATION_LABEL[ticket.location] : '—'}
@@ -166,7 +188,7 @@ export default function DashboardPage() {
               ))}
             </tbody>
           </table>
-          {tickets.length === 0 && (
+          {recent.length === 0 && (
             <div className="text-center py-12 text-gray-500">
               Nessun ticket
             </div>

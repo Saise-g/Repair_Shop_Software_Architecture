@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { endSession, isStationPc, remaining, touch } from '../services/session';
+import { endSession, idleMs, isStationPc, remaining, touch } from '../services/session';
 
 const EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll', 'afterprint'];
 
@@ -20,7 +20,7 @@ export default function IdleLogout() {
       if (!isStationPc() || Date.now() < pausedUntil) { touch(); setLeft(null); return; }
       const ms = remaining();
       if (ms <= 0) { endSession(); navigate('/login', { replace: true }); return; }
-      setLeft(ms <= 10_000 ? Math.ceil(ms / 1000) : null);
+      setLeft(ms <= Math.min(10_000, idleMs() / 2) ? Math.ceil(ms / 1000) : null);
     };
 
     EVENTS.forEach((n) => window.addEventListener(n, activity, true));

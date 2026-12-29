@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
 import { STATUS_LABEL, shownStatus } from '../constants/status';
 
@@ -25,6 +25,23 @@ export default function GlobalSearch() {
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
+  }, []);
+
+  // In Dashboard il cursore è già nella ricerca: dopo il badge si può leggere subito un ticket
+  const { pathname } = useLocation();
+  useEffect(() => { if (pathname === '/') inputRef.current?.focus(); }, [pathname]);
+
+  // Negli altri casi, se non si sta scrivendo in un campo, la digitazione finisce nella ricerca
+  useEffect(() => {
+    const redirect = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      const typing = el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || !/^[0-9a-z]$/i.test(e.key)) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      inputRef.current?.focus();
+    };
+    document.addEventListener('keydown', redirect);
+    return () => document.removeEventListener('keydown', redirect);
   }, []);
 
   useEffect(() => {

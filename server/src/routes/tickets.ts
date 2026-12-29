@@ -28,7 +28,8 @@ const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.tes
 
 const listSelect = {
   id: true, ticketNumber: true, status: true, deviceDescription: true, issueDescription: true,
-  createdAt: true, deliveredAt: true, location: true, urgent: true, pickupDate: true,
+  createdAt: true, deliveredAt: true, location: true, urgent: true, pickupDate: true, callStatus: true,
+  assignedTo: { select: { id: true, name: true, surname: true } },
   customer: { select: { name: true, surname: true, phone: true } },
   category: { select: { name: true } },
   media: { where: { type: 'IMAGE' as const }, orderBy: { createdAt: 'asc' as const }, take: 1, select: { filename: true } },

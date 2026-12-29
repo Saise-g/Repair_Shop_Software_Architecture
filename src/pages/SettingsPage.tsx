@@ -5,7 +5,7 @@ import type { PriceItem, ReviewLink } from '../types';
 
 type Settings = {
   id: number; name: string; address: string; phone: string; email: string;
-  vat: string; custodyDays: number; logoUrl: string | null; logoBase64: string | null; updatedAt: string; priceList: PriceItem[]; reviewLinks: ReviewLink[];
+  vat: string; custodyDays: number; idleSeconds: number; logoUrl: string | null; logoBase64: string | null; updatedAt: string; priceList: PriceItem[]; reviewLinks: ReviewLink[];
 };
 
 function LogoPreview({ settings }: { settings: Settings }) {
@@ -57,7 +57,7 @@ export default function SettingsPage() {
   const save = async () => {
     setSaving(true); setError(''); setOk('');
     try {
-      const payload: Record<string, unknown> = { name: draft.name, address: draft.address, phone: draft.phone, email: draft.email ?? '', vat: draft.vat, custodyDays: draft.custodyDays, priceList: draft.priceList, reviewLinks: draft.reviewLinks };
+      const payload: Record<string, unknown> = { name: draft.name, address: draft.address, phone: draft.phone, email: draft.email ?? '', vat: draft.vat, custodyDays: draft.custodyDays, idleSeconds: draft.idleSeconds, priceList: draft.priceList, reviewLinks: draft.reviewLinks };
       if (logoMode === 'upload') { payload.logoBase64 = draft.logoBase64; payload.logoUrl = null; }
       else if (logoMode === 'url') { payload.logoUrl = draft.logoUrl; payload.logoBase64 = null; }
       else { payload.logoUrl = null; payload.logoBase64 = null; }
@@ -104,6 +104,11 @@ export default function SettingsPage() {
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">Giorni di custodia dispositivi</label>
             <input type="number" min={1} max={3650} value={draft.custodyDays} onChange={(e) => update('custodyDays', Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-200" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">Logout automatico (secondi)</label>
+            <input type="number" min={10} max={3600} value={draft.idleSeconds} onChange={(e) => update('idleSeconds', Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-200" />
+            <p className="mt-1 text-xs text-slate-500">Solo per i computer di Laboratorio e Front desk.</p>
           </div>
         </div>
         <div className="border-t border-slate-200 pt-6">

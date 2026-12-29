@@ -109,7 +109,7 @@ L'amministratore inserisce le voci in **Impostazioni → Prezziario**. Al check-
 
 ### Disconnessione automatica
 
-In Laboratorio e Front desk la sessione si chiude dopo 30 secondi di inattività; gli avvisi continuano ad arrivare nella schermata di accesso. Con «Nessuna postazione» l'accesso resta memorizzato per 30 giorni, a partire dal primo login successivo alla scelta.
+In Laboratorio e Front desk la sessione si chiude dopo un periodo di inattività (30 secondi, modificabile in Impostazioni); gli avvisi continuano ad arrivare nella schermata di accesso. Con «Nessuna postazione» l'accesso resta memorizzato per 30 giorni, a partire dal primo login successivo alla scelta.
 
 ## Flusso di lavoro
 

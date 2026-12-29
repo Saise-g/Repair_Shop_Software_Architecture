@@ -1,3 +1,4 @@
+import { setIdleSeconds } from './session';
 import axios from 'axios';
 import type { LoginCredentials, AuthResponse } from '../types';
 
@@ -206,7 +207,7 @@ let settingsCache: { at: number; value: Promise<any> } | null = null;
 export const settingsApi = {
   get: () => {
     if (!settingsCache || Date.now() - settingsCache.at > 60_000) {
-      const value = api.get('/api/settings').then((r) => r.data);
+      const value = api.get('/api/settings').then((r) => { setIdleSeconds(r.data.idleSeconds); return r.data; });
       value.catch(() => { settingsCache = null; });
       settingsCache = { at: Date.now(), value };
     }
@@ -214,6 +215,7 @@ export const settingsApi = {
   },
   update: async (data: any) => {
     const r = await api.patch('/api/settings', data);
+    setIdleSeconds(r.data.idleSeconds);
     settingsCache = { at: Date.now(), value: Promise.resolve(r.data) };
     return r.data;
   },
