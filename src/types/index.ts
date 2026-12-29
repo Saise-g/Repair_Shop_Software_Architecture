@@ -59,6 +59,8 @@ export interface Ticket {
   location?: 'LAB' | 'FRONTDESK' | null;
   urgent?: boolean;
   pickupDate?: string | null;
+  deliveredAt?: string | null;
+  callStatus?: CallStatus | null;
   workItems?: { name: string; cents: number }[] | null;
   previousTicket?: Ticket | null;
   notes?: TicketNote[];
@@ -109,3 +111,5 @@ export interface ReviewLink {
   url: string;
   icon: string | null;
 }
+
+export type CallStatus = 'YES' | 'NO' | 'MESSAGE';

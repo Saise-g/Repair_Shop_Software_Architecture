@@ -9,6 +9,7 @@ import userRoutes from './routes/users.js';
 import settingsRoutes from './routes/settings.js';
 import mediaRoutes from './routes/media.js';
 import { startCleanupJob } from './jobs/cleanup.js';
+import { migrateDelivered } from './migrate.js';
 import { checkFileSignature } from './security.js';
 import { UPLOAD_DIR } from './config.js';
 import multer from 'multer';
@@ -82,6 +83,9 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
   console.error('Errore non gestito:', err);
   res.status(500).json({ error: 'Errore del server' });
 });
+
+// Se le colonne non esistono ancora (db push non eseguito) si limita ad avvisare
+migrateDelivered().catch(() => console.warn('Aggiorna il database con "npx prisma db push" e riavvia il backend'));
 
 // Start server
 app.listen(PORT, () => {

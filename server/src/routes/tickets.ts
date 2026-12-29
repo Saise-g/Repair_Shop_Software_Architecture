@@ -26,6 +26,21 @@ async function generateTicketNumber(): Promise<string> {
 // Data nel formato AAAA-MM-GG
 const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 
+const listSelect = {
+  id: true, ticketNumber: true, status: true, deviceDescription: true, issueDescription: true,
+  createdAt: true, deliveredAt: true, location: true, urgent: true, pickupDate: true,
+  customer: { select: { name: true, surname: true, phone: true } },
+  category: { select: { name: true } },
+  media: { where: { type: 'IMAGE' as const }, orderBy: { createdAt: 'asc' as const }, take: 1, select: { filename: true } },
+};
+
+const toListItem = <T extends { media: { filename: string }[] }>(t: T) =>
+  ({ ...t, media: t.media.map((m) => ({ url: fileUrl(m.filename) })) });
+
+// Tecnico assegnabile: account attivo con ruolo Tecnico
+const findTechnician = (id: unknown) =>
+  prisma.user.findFirst({ where: { id: String(id), active: true, deletedAt: null, roles: { has: 'TECHNICIAN' } } });
+
 // Lista tutti i ticket
 router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
@@ -45,20 +60,45 @@ router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
     }
 
     const tickets = await prisma.ticket.findMany({
-      where,
-      take: q ? 25 : 200,
-      select: {
-        id: true, ticketNumber: true, status: true, deviceDescription: true, issueDescription: true,
-        createdAt: true, location: true, urgent: true, pickupDate: true,
-        customer: { select: { name: true, surname: true, phone: true } },
-        category: { select: { name: true } },
-        media: { where: { type: 'IMAGE' }, orderBy: { createdAt: 'asc' }, take: 1, select: { filename: true } },
-      },
-      orderBy: [{ urgent: 'desc' }, { createdAt: 'desc' }],
+      // Senza ricerca: solo ciò che è ancora in negozio, dal più vecchio (FIFO), urgenti davanti
+      where: q ? where : { deliveredAt: null },
+      take: q ? 25 : 500,
+      select: listSelect,
+      orderBy: [{ urgent: 'desc' }, { createdAt: 'asc' }],
     });
-    res.json(tickets.map((t) => ({ ...t, media: t.media.map((m) => ({ url: fileUrl(m.filename) })) })));
+    res.json(tickets.map(toListItem));
   } catch (error) {
     console.error('Errore lista ticket:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Storico: ticket consegnati, a pagine
+router.get('/archive', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const pageSize = 25;
+    const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
+    const where: Prisma.TicketWhereInput = { deliveredAt: { not: null } };
+    const [total, tickets] = await Promise.all([
+      prisma.ticket.count({ where }),
+      prisma.ticket.findMany({ where, select: listSelect, orderBy: { deliveredAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+    ]);
+    res.json({ items: tickets.map(toListItem), total, pageSize });
+  } catch (error) {
+    console.error('Errore storico:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+router.get('/technicians', authMiddleware, async (_req: AuthRequest, res: Response) => {
+  try {
+    res.json(await prisma.user.findMany({
+      where: { active: true, deletedAt: null, roles: { has: 'TECHNICIAN' } },
+      select: { id: true, name: true, surname: true },
+      orderBy: { surname: 'asc' },
+    }));
+  } catch (error) {
+    console.error('Errore elenco tecnici:', error);
     res.status(500).json({ error: 'Errore del server' });
   }
 });
@@ -98,6 +138,24 @@ function stationOf(req: AuthRequest): string | null {
   const value = req.get('X-Station');
   return value === 'LAB' || value === 'FRONTDESK' ? value : null;
 }
+
+// Dati per riaprire una riparazione partendo dal numero del ticket
+router.get('/by-number/:number', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const ticket = await prisma.ticket.findUnique({
+      where: { ticketNumber: req.params.number.trim() },
+      select: {
+        id: true, ticketNumber: true, categoryId: true, deviceDescription: true, deliveredAt: true, status: true,
+        customer: { select: { id: true, name: true, surname: true, phone: true, email: true } },
+      },
+    });
+    if (!ticket) return res.status(404).json({ error: 'Ticket non trovato' });
+    res.json(ticket);
+  } catch (error) {
+    console.error('Errore ricerca ticket:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
 
 // Singolo ticket con note
 router.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
@@ -146,7 +204,9 @@ router.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
 // Crea nuovo ticket
 router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const { customerId, categoryId, deviceDescription, issueDescription, quoteCents, quoteItemIds, diagnosisCents, previousTicketId, urgent, pickupDate } = req.body;
+    const { customerId, categoryId, deviceDescription, issueDescription, quoteCents, quoteItemIds, diagnosisCents, previousTicketId, urgent, pickupDate, assignedToId } = req.body;
+
+    if (assignedToId && !(await findTechnician(assignedToId))) return res.status(400).json({ error: 'Tecnico non valido' });
 
     if (pickupDate && !isDay(pickupDate)) return res.status(400).json({ error: 'Data di ritiro non valida' });
 
@@ -189,6 +249,7 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
             quoteItems,
             diagnosisCents: diagnosisCents || null,
             createdById: req.userId!,
+            assignedToId: assignedToId || null,
             urgent: urgent === true,
             pickupDate: pickupDate || null,
             location: stationOf(req),
@@ -236,7 +297,7 @@ router.patch('/:id/status', authMiddleware, async (req: AuthRequest, res: Respon
 
     const validStatuses: TicketStatus[] = [
       'QUEUE', 'IN_PROGRESS', 'SUSPENDED', 'WAITING_PARTS',
-      'COMPLETED', 'WAITING_APPROVAL', 'DELIVERED', 'CANCELLED',
+      'COMPLETED', 'WAITING_APPROVAL', 'CANCELLED',
     ];
 
     if (!validStatuses.includes(status)) {
@@ -370,23 +431,54 @@ router.patch('/:id/work', authMiddleware, async (req: AuthRequest, res: Response
 router.patch('/:id/assign', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const { assignedToId } = req.body;
+    const technician = assignedToId ? await findTechnician(assignedToId) : null;
+    if (assignedToId && !technician) return res.status(400).json({ error: 'Tecnico non valido' });
 
     const ticket = await prisma.ticket.update({
       where: { id: req.params.id },
-      data: { assignedToId },
-      include: {
-        customer: true,
-        category: true,
-        assignedTo: {
-          select: { id: true, name: true, surname: true },
-        },
-      },
+      data: { assignedToId: technician?.id ?? null },
+      select: { id: true },
     });
 
-    await logAction(req.params.id, req.userId!, 'Assegnazione del tecnico modificata');
+    await logAction(req.params.id, req.userId!, technician ? `Assegnato al tecnico ${technician.name} ${technician.surname}` : 'Tecnico rimosso');
     res.json(ticket);
   } catch (error) {
     console.error('Errore assegnazione ticket:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Consegna al cliente, indipendente dallo stato della riparazione
+router.patch('/:id/delivery', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { delivered } = req.body;
+    if (typeof delivered !== 'boolean') return res.status(400).json({ error: 'Valore non valido' });
+    // La condizione evita di spostare la data se la consegna era già registrata
+    const { count } = await prisma.ticket.updateMany({
+      where: { id: req.params.id, deliveredAt: delivered ? null : { not: null } },
+      data: { deliveredAt: delivered ? new Date() : null },
+    });
+    if (count) await logAction(req.params.id, req.userId!, delivered ? 'Consegnato al cliente' : 'Consegna annullata');
+    res.json({ message: 'Salvato' });
+  } catch (error) {
+    console.error('Errore consegna:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
+// Esito della chiamata al cliente; data e ora restano nello storico
+router.patch('/:id/call', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const labels: Record<string, string> = {
+      YES: 'Cliente chiamato: ha risposto', NO: 'Cliente chiamato: nessuna risposta', MESSAGE: 'Inviato messaggio al cliente',
+    };
+    const status = String(req.body.status);
+    if (!Object.hasOwn(labels, status)) return res.status(400).json({ error: 'Esito non valido' });
+    await prisma.ticket.update({ where: { id: req.params.id }, data: { callStatus: status } });
+    await logAction(req.params.id, req.userId!, labels[status]);
+    res.json({ message: 'Salvato' });
+  } catch (error) {
+    console.error('Errore chiamata:', error);
     res.status(500).json({ error: 'Errore del server' });
   }
 });

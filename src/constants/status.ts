@@ -13,7 +13,11 @@ export const STATUS_COLOR: Record<TicketStatus, string> = {
   DELIVERED: 'bg-emerald-100 text-emerald-800', CANCELLED: 'bg-red-100 text-red-800',
 };
 
-export const STATUSES = Object.keys(STATUS_LABEL) as TicketStatus[];
+// La consegna non è uno stato selezionabile: "Consegnato" serve solo come etichetta
+export const STATUSES: TicketStatus[] = (Object.keys(STATUS_LABEL) as TicketStatus[]).filter((s) => s !== 'DELIVERED');
+
+export const shownStatus = (t: { status: string; deliveredAt?: string | null }): TicketStatus =>
+  t.deliveredAt && t.status !== 'CANCELLED' ? 'DELIVERED' : (t.status as TicketStatus);
 
 export const LOCATION_LABEL = { LAB: 'In laboratorio', FRONTDESK: 'In negozio' } as const;
 

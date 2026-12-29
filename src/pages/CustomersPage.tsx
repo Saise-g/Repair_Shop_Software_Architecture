@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { customersApi } from '../services/api';
 import { canDelete } from '../services/me';
-import { STATUS_LABEL, STATUS_COLOR } from '../constants/status';
-import type { TicketStatus } from '../types';
+import { STATUS_LABEL, STATUS_COLOR, shownStatus } from '../constants/status';
 
 
 function fmt(iso: string) { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('it-IT'); }
@@ -174,7 +173,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="font-mono text-sm font-bold text-slate-900">#{t.ticketNumber}</span>
-                    <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${STATUS_COLOR[t.status as TicketStatus]}`}>{STATUS_LABEL[t.status as TicketStatus] ?? t.status}</span>
+                    <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${STATUS_COLOR[shownStatus(t)]}`}>{STATUS_LABEL[shownStatus(t)] ?? t.status}</span>
                     <span className="ml-2 text-sm text-slate-600">{t.category?.name}</span>
                   </div>
                   <span className="text-xs text-slate-400">{fmt(t.createdAt)}</span>

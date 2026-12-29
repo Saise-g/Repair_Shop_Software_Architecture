@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { settingsApi } from '../services/api';
 import type { Ticket, TicketNote } from '../types';
 import { euro } from '../constants/money';
-import { STATUS_LABEL, formatDay } from '../constants/status';
+import { STATUS_LABEL, formatDay, shownStatus } from '../constants/status';
 import TicketLabel from './TicketLabel';
 import Barcode from './Barcode';
 import ReviewQr from './ReviewQr';
@@ -57,13 +57,15 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
         <div>
           <div className="text-lg font-bold">{SHOP.name}</div>
           <div className="text-[9pt] leading-tight">
-            {SHOP.address}<br />Tel. {SHOP.phone} - {SHOP.email}<br />{SHOP.vat}
+            {[SHOP.address, [SHOP.phone && `Tel. ${SHOP.phone}`, SHOP.email].filter(Boolean).join(' - '), SHOP.vat].filter(Boolean).map((line) => <div key={line}>{line}</div>)}
           </div>
         </div>
         <div className="text-right">
           <div className="font-bold uppercase">{isCheckout ? 'Modulo di ritiro' : 'Modulo di accettazione'}</div>
           <div>Ticket n. <span className="font-bold">{ticket.ticketNumber}</span></div>
           <div className="text-[9pt]">Accettato il {new Date(ticket.createdAt).toLocaleString('it-IT')}</div>
+          <div className="text-[9pt]">Operatore: {ticket.createdBy.name} {ticket.createdBy.surname}</div>
+          {isCheckout && ticket.assignedTo && <div className="text-[9pt]">Tecnico: {ticket.assignedTo.name} {ticket.assignedTo.surname}</div>}
           <div className="mt-1 flex justify-end"><Barcode value={ticket.ticketNumber} height={26} /></div>
         </div>
       </div>
@@ -81,7 +83,7 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
         <Row label="Categoria" value={ticket.category.name} />
         <Row label="Descrizione" value={ticket.deviceDescription} />
         <Row label="Problema dichiarato" value={ticket.issueDescription} />
-        <Row label="Stato attuale" value={STATUS_LABEL[ticket.status] || ticket.status} />
+        <Row label="Stato attuale" value={STATUS_LABEL[shownStatus(ticket)]} />
       </tbody></table>
 
       {ticket.quoteCents != null && (
@@ -131,7 +133,7 @@ export default function PrintDocument({ ticket, notes, mode, onReady }: { ticket
           </ol>
           <Title n={4}>Informativa privacy - Reg. UE 2016/679</Title>
           <p className="terms leading-snug">
-            <strong>Titolare del trattamento:</strong> {SHOP.name}, {SHOP.address}, email {SHOP.email}.
+            <strong>Titolare del trattamento:</strong> {[SHOP.name, SHOP.address, SHOP.email && `email ${SHOP.email}`].filter(Boolean).join(', ')}.
             I dati sono trattati per gestire l'accettazione, la riparazione, le comunicazioni relative al ticket e gli adempimenti amministrativi e fiscali.
             Base giuridica: esecuzione del contratto (art. 6.1.b) e obblighi di legge (art. 6.1.c).
             I dati sono conservati per la durata del rapporto e per i successivi termini di legge.

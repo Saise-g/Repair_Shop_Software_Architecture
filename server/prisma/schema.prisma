@@ -80,6 +80,8 @@ model Ticket {
   location            String?
   urgent              Boolean      @default(false)
   pickupDate          String?
+  deliveredAt         DateTime?
+  callStatus          String?
   previousTicket      Ticket?      @relation("Followup", fields: [previousTicketId], references: [id], onDelete: SetNull)
   followups           Ticket[]     @relation("Followup")
   logs                TicketLog[]
@@ -99,6 +101,7 @@ model Ticket {
 
   @@index([createdAt])
   @@index([customerId])
+  @@index([deliveredAt])
   @@map("tickets")
 }
 

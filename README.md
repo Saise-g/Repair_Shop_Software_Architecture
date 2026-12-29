@@ -117,6 +117,12 @@ L'amministratore inserisce le voci in **Impostazioni → Prezziario**. Al check-
 
 In Laboratorio e Front desk la sessione si chiude dopo 30 secondi di inattività; gli avvisi continuano ad arrivare nella schermata di accesso. Con «Nessuna postazione» l'accesso resta memorizzato per 30 giorni, a partire dal primo login successivo alla scelta.
 
+## Flusso di lavoro
+
+- **Dashboard:** dispositivi ancora in negozio, dal più vecchio; le urgenze in cima.
+- **Consegna:** è separata dallo stato. I ticket consegnati passano nella pagina **Storico**.
+- **Rientro:** nel check-in si inserisce il numero del vecchio ticket e se ne apre uno nuovo collegato.
+
 ## Cancellazione automatica dei dati
 
 Ogni notte alle 3:00 (ora del server; in Docker di norma UTC) il backend **elimina definitivamente i ticket creati da più di due anni**, in qualsiasi stato, con note, storico e file allegati. I clienti restano. Se ti serve conservare lo storico, fai un backup.

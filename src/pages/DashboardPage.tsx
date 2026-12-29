@@ -10,7 +10,7 @@ export default function DashboardPage() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [sortBy, setSortBy] = useState<'date' | 'status'>('date');
-  const [ascending, setAscending] = useState(false);
+  const [ascending, setAscending] = useState(true);
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
   useEffect(() => {
@@ -28,20 +28,18 @@ export default function DashboardPage() {
     }
   };
 
-  const activeTickets = tickets.filter(t => t.status !== 'DELIVERED' && t.status !== 'CANCELLED');
+  const activeTickets = tickets.filter(t => t.status !== 'CANCELLED');
   const inProgressTickets = tickets.filter(t => t.status === 'IN_PROGRESS');
   const completedTickets = tickets.filter(t => t.status === 'COMPLETED' || t.status === 'WAITING_APPROVAL');
 
-  // Urgenti ancora aperti in cima, poi i 20 più recenti; l'ordine scelto vale in entrambi i gruppi
-  const isUrgent = (t: (typeof tickets)[number]) => !!t.urgent && !['COMPLETED', 'DELIVERED', 'CANCELLED'].includes(t.status);
-  const byDate = (a: (typeof tickets)[number], b: (typeof tickets)[number]) => a.createdAt.localeCompare(b.createdAt);
-  const order = (list: typeof tickets) => [...list].sort((a, b) => {
-    const diff = sortBy === 'status' ? STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || -byDate(a, b) : byDate(a, b);
-    // Predefinito: data dalla più recente, stato da "In coda"
-    return (sortBy === 'date') === ascending ? diff : -diff;
+  // FIFO: dalla riparazione più vecchia; le urgenti ancora aperte restano in cima
+  const isUrgent = (t: Ticket) => !!t.urgent && !['COMPLETED', 'CANCELLED'].includes(t.status);
+  const order = (list: Ticket[]) => [...list].sort((a, b) => {
+    const byDate = a.createdAt.localeCompare(b.createdAt);
+    const diff = sortBy === 'status' ? STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || byDate : byDate;
+    return ascending ? diff : -diff;
   });
-  const newest = tickets.filter((t) => !isUrgent(t)).sort((a, b) => -byDate(a, b)).slice(0, 20);
-  const recent = [...order(tickets.filter(isUrgent)), ...order(newest)];
+  const recent = [...order(tickets.filter(isUrgent)), ...order(tickets.filter((t) => !isUrgent(t)))];
 
   if (loading) {
     return (
@@ -84,10 +82,10 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Lista Ticket Recenti */}
+      {/* Lista Riparazioni in negozio */}
       <div className="bg-white rounded-lg shadow">
         <div className="px-3 py-4 border-b border-gray-200 flex items-center justify-between gap-4">
-          <h2 className="text-xl font-semibold text-gray-900">Ticket Recenti</h2>
+          <h2 className="text-xl font-semibold text-gray-900">Riparazioni in negozio</h2>
           <div className="flex items-center gap-2">
           <label className="text-sm text-gray-600">
             Ordina per{' '}

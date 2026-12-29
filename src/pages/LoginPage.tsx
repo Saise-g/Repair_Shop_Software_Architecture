@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import api from '../services/api';
 import StationControl from '../components/Station';
 import { touch } from '../services/session';
 import React, { useState } from 'react';
@@ -5,6 +7,10 @@ import { useNavigate } from 'react-router-dom';
 import { authApi } from '../services/api';
 
 export default function LoginPage() {
+  const [shop, setShop] = useState<{ name: string; logo: string | null } | null>(null);
+  useEffect(() => {
+    api.get('/api/settings/public').then((r) => setShop(r.data)).catch(() => setShop({ name: 'Centro Riparazioni', logo: null }));
+  }, []);
   const navigate = useNavigate();
   const [mode, setMode] = useState<'credentials' | 'barcode'>('barcode');
   const [username, setUsername] = useState('');
@@ -53,7 +59,9 @@ export default function LoginPage() {
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-lg shadow-md p-8">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Centro Riparazioni</h1>
+          {shop?.logo
+            ? <img src={shop.logo} alt={shop.name} className="mx-auto mb-3 max-h-24 max-w-full object-contain" />
+            : <h1 className="text-3xl font-bold text-gray-900 mb-2 min-h-9">{shop?.name}</h1>}
           <p className="text-gray-600">Accedi al sistema gestionale</p>
         </div>
 

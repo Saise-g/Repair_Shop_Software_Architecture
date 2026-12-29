@@ -7,10 +7,13 @@ import PrintDocument from '../components/PrintDocument';
 import Photos from '../components/Photos';
 import WorkItems from '../components/WorkItems';
 import DeviceDescription from '../components/DeviceDescription';
+import Delivery from '../components/Delivery';
+import { CallButtons, CallPrompt } from '../components/CustomerCall';
+import TechnicianSelect from '../components/TechnicianSelect';
 import AdminTicket from '../components/AdminTicket';
 import NotesPanel from '../components/NotesPanel';
 import { euro } from '../constants/money';
-import { STATUS_LABEL, LOCATION_LABEL, STATUS_COLOR, STATUSES } from '../constants/status';
+import { STATUS_LABEL, LOCATION_LABEL, STATUS_COLOR, STATUSES, shownStatus } from '../constants/status';
 
 export default function LabPage() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +21,7 @@ export default function LabPage() {
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [notes, setNotes] = useState<TicketNote[]>([]);
   const [loading, setLoading] = useState(true);
+  const [askCall, setAskCall] = useState(false);
   const [printMode, setPrintMode] = useState<'checkin' | 'checkout'>('checkin');
 
   useEffect(() => {
@@ -44,14 +48,14 @@ export default function LabPage() {
     catch (e: any) { window.alert(e.response?.data?.error || 'Salvataggio non riuscito'); }
   };
 
-  const handlePrint = (mode: 'checkin' | 'checkout') => {
+  const handlePrint = (mode: 'checkin' | 'checkout', askDelivery = true) => {
     setPrintMode(mode);
     setTimeout(async () => {
       window.print();
-      if (mode !== 'checkout' || !ticket || ticket.status === 'DELIVERED') return;
-      if (!window.confirm(`Segnare il ticket #${ticket.ticketNumber} come ritirato (stato «Consegnato»)?`)) return;
-      try { await ticketsApi.updateStatus(ticket.id, 'DELIVERED'); await loadTicket(); }
-      catch { window.alert('Stato non aggiornato'); }
+      if (!askDelivery || mode !== 'checkout' || !ticket || ticket.deliveredAt) return;
+      if (!window.confirm(`Segnare il ticket #${ticket.ticketNumber} come consegnato?`)) return;
+      try { await ticketsApi.setDelivered(ticket.id, true); await loadTicket(); }
+      catch { window.alert('Consegna non salvata'); }
     }, 120);
   };
 
@@ -74,6 +78,7 @@ export default function LabPage() {
     try {
       await ticketsApi.updateStatus(ticket.id, newStatus);
       await loadTicket();
+      if (newStatus === 'COMPLETED') setAskCall(true);
     } catch (error) {
       console.error('Errore aggiornamento stato:', error);
       alert('Errore durante l\'aggiornamento dello stato');
@@ -103,6 +108,7 @@ export default function LabPage() {
   return (
     <div>
       {createPortal(<PrintDocument ticket={ticket} notes={notes} mode={printMode} onReady={ticket.id === id ? autoPrint : undefined} />, document.body)}
+      {askCall && <CallPrompt ticket={ticket} onSaved={loadTicket} onClose={() => setAskCall(false)} />}
       <div className="mb-6">
         <button
           onClick={() => navigate('/')}
@@ -201,9 +207,16 @@ export default function LabPage() {
           {/* Stato Attuale */}
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">Stato</h2>
-            <div className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${STATUS_COLOR[ticket.status]}`}>
-              {STATUS_LABEL[ticket.status]}
+            <div className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${STATUS_COLOR[shownStatus(ticket)]}`}>
+              {STATUS_LABEL[shownStatus(ticket)]}
             </div>
+            <label className="mt-4 block text-sm text-gray-600">
+              Tecnico assegnato
+              <TechnicianSelect value={ticket.assignedTo?.id ?? ''} onChange={async (tech) => {
+                try { await ticketsApi.assign(ticket.id, tech || null); await loadTicket(); }
+                catch { window.alert('Tecnico non salvato'); }
+              }} />
+            </label>
             <label className="mt-4 block text-sm text-gray-600">
               Posizione del dispositivo
               <select
@@ -248,6 +261,13 @@ export default function LabPage() {
               ))}
             </div>
           </div>
+
+          <div className="bg-white rounded-lg shadow p-6">
+            <h2 className="text-lg font-semibold text-gray-900 mb-3">Cliente chiamato?</h2>
+            <CallButtons ticket={ticket} onSaved={loadTicket} />
+          </div>
+
+          <Delivery ticket={ticket} onSaved={loadTicket} onPrint={() => handlePrint('checkout', false)} />
 
           {/* Info Ticket */}
           <div className="bg-white rounded-lg shadow p-6">

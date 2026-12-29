@@ -12,6 +12,17 @@ export async function getShopSettings() {
   return prisma.shopSettings.create({ data: { id: 1 } });
 }
 
+// Senza login: solo nome e logo, per la schermata di accesso
+router.get('/public', async (_req, res: Response) => {
+  try {
+    const s = await prisma.shopSettings.findUnique({ where: { id: 1 }, select: { name: true, logoBase64: true, logoUrl: true } });
+    res.json({ name: s?.name || 'Centro Riparazioni', logo: s?.logoBase64 || s?.logoUrl || null });
+  } catch (error) {
+    console.error('Errore impostazioni pubbliche:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
+});
+
 router.get('/', authMiddleware, async (_req: AuthRequest, res: Response) => {
   try { res.json(await getShopSettings()); }
   catch (e) { console.error('Errore lettura impostazioni:', e); res.status(500).json({ error: 'Errore del server' }); }

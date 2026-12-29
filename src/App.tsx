@@ -10,6 +10,7 @@ import type { User } from './types';
 
 // Ogni pagina si scarica solo quando serve (il login resta leggero)
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const ArchivePage = lazy(() => import('./pages/ArchivePage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const CheckinPage = lazy(() => import('./pages/CheckinPage'));
 const LabPage = lazy(() => import('./pages/LabPage'));
@@ -116,6 +117,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <nav className="flex flex-wrap gap-1 md:flex-col">
           <button onClick={() => navigate('/')} className={navClass('/')}>Dashboard</button>
           <button onClick={() => navigate('/checkin')} className={navClass('/checkin')}>Check-in</button>
+          <button onClick={() => navigate('/storico')} className={navClass('/storico')}>Storico</button>
           <button onClick={() => navigate('/clienti')} className={navClass('/clienti')}>Clienti</button>
           {isAdmin && (
             <>
@@ -200,6 +202,7 @@ function App() {
         />
         
         <Route path="/utenti" element={<ProtectedRoute><AdminRoute><Layout><UsersPage /></Layout></AdminRoute></ProtectedRoute>} />
+        <Route path="/storico" element={<ProtectedRoute><Layout><ArchivePage /></Layout></ProtectedRoute>} />
         <Route path="/clienti" element={<ProtectedRoute><Layout><CustomersPage /></Layout></ProtectedRoute>} />
         <Route path="/clienti/:id" element={<ProtectedRoute><Layout><CustomersPage /></Layout></ProtectedRoute>} />
         <Route path="/impostazioni" element={<ProtectedRoute><AdminRoute><Layout><SettingsPage /></Layout></AdminRoute></ProtectedRoute>} />

@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { customersApi, categoriesApi, ticketsApi, settingsApi } from '../services/api';
+import TechnicianSelect from '../components/TechnicianSelect';
 import { euro } from '../constants/money';
 import type { Customer, Category, PriceItem } from '../types';
 
@@ -32,13 +33,17 @@ export default function CheckinPage() {
   // Riparazioni concluse dello stesso cliente, da collegare
   const [history, setHistory] = useState<any[]>([]);
   const [previousId, setPreviousId] = useState('');
+  // Collegamento scelto inserendo il numero del ticket
+  const returning = useRef('');
+  const [returnNumber, setReturnNumber] = useState('');
+  const [technicianId, setTechnicianId] = useState('');
   useEffect(() => {
-    setPreviousId('');
+    setPreviousId(returning.current);
     setHistory([]);
     if (!selectedCustomer) return;
     let stale = false;
     customersApi.getById(selectedCustomer.id).then((c: any) => {
-      if (!stale) setHistory((c.tickets ?? []).filter((t: any) => ['COMPLETED', 'DELIVERED', 'CANCELLED'].includes(t.status)));
+      if (!stale) setHistory((c.tickets ?? []).filter((t: any) => t.id === returning.current || t.deliveredAt || ['COMPLETED', 'CANCELLED'].includes(t.status)));
     }).catch(() => {});
     return () => { stale = true; };
   }, [selectedCustomer]);
@@ -89,6 +94,7 @@ export default function CheckinPage() {
         phone: customerPhone,
         email: customerEmail || null,
       });
+      returning.current = '';
       setSelectedCustomer(newCustomer);
       setStep(2);
     } catch (error) {
@@ -99,7 +105,26 @@ export default function CheckinPage() {
     }
   };
 
+  // Rientro: cliente, categoria e dispositivo arrivano dal ticket precedente
+  const handleReturn = async () => {
+    const number = returnNumber.trim().replace("'", '-');
+    if (!number) return;
+    try {
+      const old = await ticketsApi.byNumber(number);
+      if (!old.deliveredAt && !['COMPLETED', 'CANCELLED'].includes(old.status)
+        && !window.confirm('Questo ticket risulta ancora aperto. Crearne comunque uno nuovo?')) return;
+      returning.current = old.id;
+      setSelectedCategory(old.categoryId);
+      setDeviceDescription(old.deviceDescription);
+      setSelectedCustomer(old.customer);
+      setStep(2);
+    } catch (error: any) {
+      alert(error.response?.status === 404 ? 'Nessun ticket con questo numero' : 'Ricerca non riuscita');
+    }
+  };
+
   const handleSelectCustomer = (customer: Customer) => {
+    returning.current = '';
     setSelectedCustomer(customer);
     setStep(2);
   };
@@ -118,6 +143,7 @@ export default function CheckinPage() {
         deviceDescription,
         issueDescription,
         previousTicketId: previousId || undefined,
+        assignedToId: technicianId || undefined,
         urgent,
         pickupDate: pickupDate || undefined,
         quoteCents,
@@ -170,6 +196,17 @@ export default function CheckinPage() {
         <div className="bg-white rounded-lg shadow p-6 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-8">
           <h2 className="text-xl font-semibold text-gray-900 mb-4 xl:col-span-2">Seleziona o Registra Cliente</h2>
           
+          {/* Rientro di una riparazione */}
+          <div className="mb-6 rounded-md border border-amber-200 bg-amber-50 p-4 xl:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 mb-2">Rientro di una riparazione: inserisci o scansiona il numero del ticket</label>
+            <div className="flex gap-2">
+              <input value={returnNumber} onChange={(e) => setReturnNumber(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') void handleReturn(); }}
+                placeholder="20260101-001" className="w-64 rounded-md border border-gray-300 bg-white px-3 py-2" />
+              <button type="button" onClick={() => void handleReturn()} className="rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">Apri rientro</button>
+            </div>
+          </div>
+
           {/* Ricerca cliente esistente */}
           <div className="mb-6">
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -351,6 +388,11 @@ export default function CheckinPage() {
                 Lavorazione urgente
               </label>
             </div>
+
+            <label className="block text-sm font-medium text-gray-700">
+              Tecnico assegnato
+              <TechnicianSelect value={technicianId} onChange={setTechnicianId} />
+            </label>
 
             <fieldset>
               <legend className="block text-sm font-medium text-gray-700 mb-1">Prezziario</legend>

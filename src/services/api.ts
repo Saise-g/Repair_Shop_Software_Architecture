@@ -138,6 +138,13 @@ export const ticketsApi = {
     await api.patch(`/api/tickets/${id}/details`, data);
   },
 
+  archive: async (page: number) => (await api.get('/api/tickets/archive', { params: { page } })).data,
+  technicians: async () => (await api.get('/api/tickets/technicians')).data,
+  byNumber: async (number: string) => (await api.get(`/api/tickets/by-number/${encodeURIComponent(number)}`)).data,
+  assign: async (id: string, assignedToId: string | null) => { await api.patch(`/api/tickets/${id}/assign`, { assignedToId }); },
+  setDelivered: async (id: string, delivered: boolean) => { await api.patch(`/api/tickets/${id}/delivery`, { delivered }); },
+  setCall: async (id: string, status: string) => { await api.patch(`/api/tickets/${id}/call`, { status }); },
+
   setLocation: async (id: string, location: string | null) => {
     await api.patch(`/api/tickets/${id}/location`, { location });
   },

@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
-import { STATUS_LABEL } from '../constants/status';
-import type { TicketStatus } from '../types';
+import { STATUS_LABEL, shownStatus } from '../constants/status';
 
 type Hit = { kind: 'ticket' | 'customer'; id: string; title: string; subtitle: string; href: string };
 
@@ -43,7 +42,7 @@ export default function GlobalSearch() {
         if (stale) return;
         const t: Hit[] = (tickets as any[]).slice(0, 6).map((tk) => ({
           kind: 'ticket', id: tk.id, title: `Ticket ${tk.ticketNumber}`,
-          subtitle: `${tk.category?.name ?? '—'} · ${tk.deviceDescription?.slice(0, 60) ?? ''} · ${STATUS_LABEL[tk.status as TicketStatus]?.toLowerCase() ?? tk.status}`,
+          subtitle: `${tk.category?.name ?? '—'} · ${tk.deviceDescription?.slice(0, 60) ?? ''} · ${STATUS_LABEL[shownStatus(tk)]?.toLowerCase() ?? tk.status}`,
           href: `/lab/${tk.id}`,
         }));
         const c: Hit[] = (customers as any[]).slice(0, 6).map((cs) => ({
