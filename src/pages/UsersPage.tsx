@@ -31,10 +31,10 @@ type SavedView = { id: string; name: string; q: string; roles: UserRole[]; statu
 type Toast = { id: number; text: string; tone: 'ok' | 'warn' | 'err'; undo?: () => void };
 type FormState = {
   id?: string; name: string; surname: string; username: string; password: string;
-  roles: UserRole[]; barcode: string; active: boolean;
+  roles: UserRole[]; active: boolean;
 };
 
-const emptyForm: FormState = { name: '', surname: '', username: '', password: '', roles: ['TECHNICIAN'], barcode: '', active: true };
+const emptyForm: FormState = { name: '', surname: '', username: '', password: '', roles: ['TECHNICIAN'], active: true };
 
 function rolesOf(u: User): UserRole[] { return u.roles ?? (u.role ? [u.role] : []); }
 function slug(s: string) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, ''); }
@@ -42,10 +42,6 @@ function suggestUsername(name: string, surname: string) {
   const a = slug(name); const b = slug(surname);
   if (!a && !b) return '';
   return (a && b ? `${a[0]}${b}` : a || b).slice(0, 28);
-}
-function suggestBarcode(surname: string) {
-  const p = (slug(surname).toUpperCase() + 'XXX').slice(0, 3);
-  return `${p}${Math.floor(Math.random() * 900) + 100}`;
 }
 function randomPassword() {
   const lower = 'abcdefghijkmnopqrstuvwxyz'; const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -165,7 +161,7 @@ export default function UsersPage() {
       if (status === 'archived' && o.active !== false) return false;
       if (roleFilter.length && !roleFilter.some((r) => rolesOf(o).includes(r))) return false;
       if (!needle) return true;
-      return `${o.name} ${o.surname} ${o.username} ${o.barcode ?? ''}`.toLowerCase().includes(needle);
+      return `${o.name} ${o.surname} ${o.username}`.toLowerCase().includes(needle);
     });
     const tickets = (o: User) => (o._count?.createdTickets ?? 0) + (o._count?.assignedTickets ?? 0);
     list = [...list].sort((a, b) => {
@@ -243,7 +239,7 @@ export default function UsersPage() {
     }
   };
 
-  const [badge, setBadge] = useState<User | null>(null);
+  const [badge, setBadge] = useState<{ user: User; code: string } | null>(null);
   const closeBadge = useCallback(() => setBadge(null), []);
   const changeAvatar = async (o: User, file: File | null) => {
     try {
@@ -257,6 +253,25 @@ export default function UsersPage() {
       }
       await load();
     } catch { toast('Immagine non salvata: usa un file JPG, PNG o WEBP.', 'err'); }
+  };
+
+  const issueBadge = async (o: User) => {
+    if (o.hasBadge && !window.confirm(`Ristampando il badge di @${o.username}, quello precedente smette di funzionare. Continuare?`)) return;
+    try {
+      const code = await usersApi.newBadge(o.id);
+      setBadge({ user: o, code });
+      setDetail({ ...o, hasBadge: true });
+      await load();
+    } catch (e: any) { toast(e?.response?.data?.error || 'Badge non creato.', 'err'); }
+  };
+  const revokeBadge = async (o: User) => {
+    if (!window.confirm(`Revocare il badge di @${o.username}? Potrà accedere solo con la password finché non ne stampi uno nuovo.`)) return;
+    try {
+      await usersApi.revokeBadge(o.id);
+      setDetail({ ...o, hasBadge: false });
+      toast('Badge revocato.', 'warn');
+      await load();
+    } catch (e: any) { toast(e?.response?.data?.error || 'Revoca non riuscita.', 'err'); }
   };
 
   const purge = async (o: User) => {
@@ -276,7 +291,7 @@ export default function UsersPage() {
   const openEdit = (o: User) => {
     setForm({
       id: o.id, name: o.name, surname: o.surname, username: o.username,
-      password: '', roles: rolesOf(o), barcode: o.barcode ?? '', active: o.active !== false,
+      password: '', roles: rolesOf(o), active: o.active !== false,
     });
     setFormError(''); setShowPw(false);
   };
@@ -297,7 +312,7 @@ export default function UsersPage() {
     try {
       if (form.id) {
         const payload: Record<string, unknown> = {
-          name, surname, roles: form.roles, barcode: form.barcode.trim().toUpperCase() || null, active: form.active,
+          name, surname, roles: form.roles, active: form.active,
         };
         if (form.password) payload.password = form.password;
         const saved = await usersApi.update(form.id, payload);
@@ -307,11 +322,11 @@ export default function UsersPage() {
       } else {
         const created = await usersApi.create({
           name, surname, username, password: form.password,
-          roles: form.roles, barcode: form.barcode.trim().toUpperCase(), active: form.active,
+          roles: form.roles, active: form.active,
         });
         setOperators((prev) => [created, ...prev]);
         setStatus('all');
-        toast(`Account ${created.username} creato · ${created.roles.map((r: UserRole) => ROLE_META[r].short).join(' + ')} · badge ${created.barcode}`);
+        toast(`Account ${created.username} creato · ${created.roles.map((r: UserRole) => ROLE_META[r].short).join(' + ')}`);
         setDetail(created);
       }
       setForm(null);
@@ -519,11 +534,7 @@ export default function UsersPage() {
 
                         <div className="hidden min-w-[130px] sm:block">
                           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Badge</div>
-                          <button type="button" onClick={() => o.barcode && void copy(o.barcode)} disabled={!o.barcode}
-                            className="mt-0.5 inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-1 font-mono text-xs font-bold text-slate-700 transition hover:bg-slate-200 disabled:opacity-50">
-                            {o.barcode ?? '—'}
-                            <Icon path={copied === o.barcode ? P.check : P.copy} className="h-3 w-3" />
-                          </button>
+                          <div className="mt-0.5 text-xs font-bold text-slate-700">{o.hasBadge ? 'Attivo' : 'Nessuno'}</div>
                         </div>
 
                         <div className="hidden min-w-[92px] md:block">
@@ -609,13 +620,13 @@ export default function UsersPage() {
                   <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void changeAvatar(detail, f); e.target.value = ''; }} />
                 </label>
                 {detail.avatar && <button type="button" onClick={() => void changeAvatar(detail, null)} className="text-sm font-bold text-rose-600">Rimuovi</button>}
-                {detail.barcode && <button type="button" onClick={() => setBadge(detail)} className="ml-auto rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold">Stampa badge</button>}
+                {detail.active !== false && <button type="button" onClick={() => void issueBadge(detail)} className="ml-auto rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold">{detail.hasBadge ? 'Ristampa badge' : 'Stampa badge'}</button>}
               </section>
-              {badge && <BadgePrint user={badge} onClose={closeBadge} />}
+              {badge && <BadgePrint user={badge.user} code={badge.code} onClose={closeBadge} />}
 
               <section className="grid grid-cols-2 gap-3">
                 {[
-                  { k: 'Badge', v: detail.barcode ?? '—' },
+                  { k: 'Badge', v: detail.hasBadge ? 'Attivo' : 'Nessuno' },
                   { k: 'Stato', v: detail.active === false ? 'Archiviato' : 'Operativo' },
                   { k: 'Ticket creati', v: String(detail._count?.createdTickets ?? 0) },
                   { k: 'Ticket assegnati', v: String(detail._count?.assignedTickets ?? 0) },
@@ -629,11 +640,10 @@ export default function UsersPage() {
                 ))}
               </section>
 
-              {detail.barcode && (
-                <button type="button" onClick={() => void copy(detail.barcode!)}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50">
-                  <Icon path={copied === detail.barcode ? P.check : P.copy} />
-                  {copied === detail.barcode ? 'Badge copiato' : 'Copia badge per la stampa'}
+              {detail.hasBadge && (
+                <button type="button" onClick={() => void revokeBadge(detail)}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50">
+                  Revoca badge (smarrito o rubato)
                 </button>
               )}
 
@@ -704,7 +714,6 @@ export default function UsersPage() {
                       setForm((f) => f && ({
                         ...f, surname,
                         username: f.id || f.username ? f.username : suggestUsername(f.name, surname),
-                        barcode: f.id || f.barcode ? f.barcode : (surname.trim() ? suggestBarcode(surname) : ''),
                       }));
                     }}
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-200" />
@@ -784,20 +793,7 @@ export default function UsersPage() {
                 )}
               </div>
 
-              <label className="block">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Badge barcode</span>
-                <span className="mt-1 flex gap-2">
-                  <input value={form.barcode}
-                    onChange={(e) => setForm((f) => f && ({ ...f, barcode: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') }))}
-                    placeholder="Generato automaticamente se vuoto"
-                    className="flex-1 rounded-lg border border-slate-300 px-3 py-2.5 font-mono text-sm outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-200" />
-                  <button type="button" onClick={() => setForm((f) => f && ({ ...f, barcode: suggestBarcode(f.surname || 'OPR') }))}
-                    className="rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50">
-                    Rigenera
-                  </button>
-                </span>
-                <span className="mt-1 block text-[11px] text-slate-500">Serve per il login con scansione badge.</span>
-              </label>
+              <p className="text-[11px] text-slate-500">Il badge si stampa dal dettaglio dell’account, dopo il salvataggio.</p>
 
               <label className="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200">
                 <input type="checkbox" checked={form.active} disabled={form.id === me.id}

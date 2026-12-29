@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../prisma.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-in-production';
+import { SECRET } from '../config.js';
 
 export interface AuthRequest extends Request {
   userId?: string;
@@ -10,10 +10,11 @@ export interface AuthRequest extends Request {
   userRole?: string;
 }
 
+// v = versione della sessione: se cambia, i token già emessi non valgono più
 interface TokenPayload {
   userId: string;
-  roles?: string[];
-  role?: string;
+  v: number;
+  scope?: string;
 }
 
 // Controlla il token e che l'account sia ancora attivo (le sessioni lunghe vanno revocabili)
@@ -23,11 +24,11 @@ async function authenticate(req: AuthRequest, res: Response, next: NextFunction,
     return res.status(401).json({ error: 'Token non fornito' });
   }
   try {
-    const decoded = jwt.verify(authHeader.split(' ')[1], JWT_SECRET) as TokenPayload & { scope?: string };
+    const decoded = jwt.verify(authHeader.split(' ')[1], SECRET, { algorithms: ['HS256'] }) as TokenPayload;
     // Il token di postazione vale solo per le notifiche
     if (decoded.scope && !(allowEvents && decoded.scope === 'events')) throw new Error('scope');
-    const user = await prisma.user.findUnique({ where: { id: decoded.userId }, select: { active: true, roles: true } });
-    if (!user?.active) throw new Error('inactive');
+    const user = await prisma.user.findUnique({ where: { id: decoded.userId }, select: { active: true, roles: true, tokenVersion: true } });
+    if (!user?.active || decoded.v !== user.tokenVersion) throw new Error('revoked');
     req.userId = decoded.userId;
     req.userRoles = decoded.scope ? [] : user.roles;
     req.userRole = req.userRoles[0];
@@ -40,7 +41,13 @@ async function authenticate(req: AuthRequest, res: Response, next: NextFunction,
 export const authMiddleware = (req: AuthRequest, res: Response, next: NextFunction) => void authenticate(req, res, next, false);
 export const eventsAuth = (req: AuthRequest, res: Response, next: NextFunction) => void authenticate(req, res, next, true);
 
-export const stationToken = (userId: string) => jwt.sign({ userId, scope: 'events' }, JWT_SECRET, { expiresIn: '30d' });
+type SessionUser = { id: string; tokenVersion: number };
+
+export const stationToken = (user: SessionUser) =>
+  jwt.sign({ userId: user.id, v: user.tokenVersion, scope: 'events' }, SECRET, { expiresIn: '30d' });
+
+export const generateToken = (user: SessionUser, expiresIn: '8h' | '30d' = '8h') =>
+  jwt.sign({ userId: user.id, v: user.tokenVersion }, SECRET, { expiresIn });
 
 export function requireRoles(...allowed: string[]) {
   return (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -54,7 +61,3 @@ export function requireRoles(...allowed: string[]) {
 
 export const requireAdmin = requireRoles('ADMIN');
 
-export function generateToken(userId: string, roles: string[] | string, expiresIn: '8h' | '30d' = '8h'): string {
-  const list = Array.isArray(roles) ? roles : [roles];
-  return jwt.sign({ userId, roles: list }, JWT_SECRET, { expiresIn });
-}

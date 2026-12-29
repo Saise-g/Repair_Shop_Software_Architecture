@@ -39,8 +39,8 @@ export default function Photos({ ticketId, readOnly = false, onChanged }: { tick
         {items.map((m) => (
           <figure key={m.id}>
             {m.type === 'VIDEO'
-              ? <video src={mediaUrl(m.filename)} controls className="h-28 w-full rounded-md bg-black object-cover" />
-              : <a href={mediaUrl(m.filename)} target="_blank" rel="noreferrer"><img src={mediaUrl(m.filename)} alt={m.originalName} className="h-28 w-full rounded-md object-cover" /></a>}
+              ? <video src={mediaUrl(m.url)} controls className="h-28 w-full rounded-md bg-black object-cover" />
+              : <a href={mediaUrl(m.url)} target="_blank" rel="noreferrer"><img src={mediaUrl(m.url)} alt={m.originalName} className="h-28 w-full rounded-md object-cover" /></a>}
             {!readOnly && canDelete(m.uploadedById) && (
               <button type="button" onClick={() => void remove(m.id)} className="mt-1 text-xs font-semibold text-red-600">Elimina</button>
             )}

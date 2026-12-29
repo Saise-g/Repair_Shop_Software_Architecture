@@ -10,7 +10,8 @@ const api = axios.create({
   },
 });
 
-export const mediaUrl = (filename: string) => `${API_URL}/uploads/${encodeURIComponent(filename)}`;
+// Il server restituisce un percorso firmato e a tempo
+export const mediaUrl = (url: string) => API_URL + url;
 
 export const mediaApi = {
   list: async (ticketId: string) => (await api.get(`/api/media/ticket/${ticketId}`)).data,
@@ -179,6 +180,9 @@ export const usersApi = {
   setAvatar: async (id: string, avatar: string | null) => {
     await api.put(`/api/users/${id}/avatar`, { avatar });
   },
+  // Il codice arriva una sola volta: va stampato subito
+  newBadge: async (id: string): Promise<string> => (await api.post(`/api/users/${id}/badge`, {})).data.code,
+  revokeBadge: async (id: string) => { await api.delete(`/api/users/${id}/badge`); },
   purge: async (id: string) => {
     await api.delete(`/api/users/${id}/permanent`);
   },
@@ -188,13 +192,21 @@ export const usersApi = {
   },
 };
 
+// Le impostazioni (logo compreso) sono lette da più componenti: si tengono in memoria per un minuto
+let settingsCache: { at: number; value: Promise<any> } | null = null;
+
 export const settingsApi = {
-  get: async () => {
-    const r = await api.get('/api/settings');
-    return r.data;
+  get: () => {
+    if (!settingsCache || Date.now() - settingsCache.at > 60_000) {
+      const value = api.get('/api/settings').then((r) => r.data);
+      value.catch(() => { settingsCache = null; });
+      settingsCache = { at: Date.now(), value };
+    }
+    return settingsCache.value;
   },
   update: async (data: any) => {
     const r = await api.patch('/api/settings', data);
+    settingsCache = { at: Date.now(), value: Promise.resolve(r.data) };
     return r.data;
   },
 };

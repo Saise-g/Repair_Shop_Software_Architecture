@@ -7,7 +7,7 @@ export interface User {
   surname: string;
   roles: UserRole[];
   role?: UserRole;
-  barcode?: string;
+  hasBadge?: boolean;
   active?: boolean;
   avatar?: string | null;
   createdAt?: string;
@@ -62,7 +62,7 @@ export interface Ticket {
   workItems?: { name: string; cents: number }[] | null;
   previousTicket?: Ticket | null;
   notes?: TicketNote[];
-  media?: { filename: string }[];
+  media?: { url: string }[];
   quoteItems?: { name: string; cents: number }[] | null;
   statusChanges?: { id: string; newStatus: TicketStatus; oldStatus: TicketStatus; changedAt: string; station?: string | null; changedBy?: { name: string; surname: string; username: string } }[];
   logs?: { id: string; userLabel: string; action: string; createdAt: string }[];
@@ -97,6 +97,7 @@ export interface PriceItem {
 export interface Media {
   id: string;
   filename: string;
+  url: string;
   originalName: string;
   type: 'IMAGE' | 'VIDEO';
   uploadedById: string;

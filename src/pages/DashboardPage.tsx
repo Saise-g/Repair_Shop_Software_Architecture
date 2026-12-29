@@ -144,7 +144,7 @@ export default function DashboardPage() {
                   <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-600">
                     <span className="flex items-center gap-3">
                       {ticket.media?.[0]
-                        ? <img src={mediaUrl(ticket.media[0].filename)} alt="" loading="lazy" className="h-10 w-10 rounded-md object-cover" />
+                        ? <img src={mediaUrl(ticket.media[0].url)} alt="" loading="lazy" className="h-10 w-10 rounded-md object-cover" />
                         : <span className="h-10 w-10 rounded-md bg-gray-100" />}
                       <span className="block max-w-[14rem] truncate" title={ticket.deviceDescription}>{ticket.deviceDescription}</span>
                     </span>

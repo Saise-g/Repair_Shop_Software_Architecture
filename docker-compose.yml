@@ -9,7 +9,8 @@ services:
       POSTGRES_PASSWORD: repair_password
       POSTGRES_DB: repair_shop
     ports:
-      - "5432:5432"
+      # Il database è raggiungibile solo dal server stesso
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -29,7 +30,8 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://repair_user:repair_password@postgres:5432/repair_shop
-      JWT_SECRET: your-super-secret-jwt-key-change-in-production
+      # Facoltativa: se vuota il backend ne genera una casuale in server/data/
+      JWT_SECRET: ${JWT_SECRET:-}
       PORT: 4000
       # Indirizzo da cui si apre il sito (HOST_IP nel file .env, predefinito: localhost)
       FRONTEND_URL: http://${HOST_IP:-localhost}:3000

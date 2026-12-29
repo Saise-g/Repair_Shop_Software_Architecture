@@ -9,11 +9,19 @@ import userRoutes from './routes/users.js';
 import settingsRoutes from './routes/settings.js';
 import mediaRoutes from './routes/media.js';
 import { startCleanupJob } from './jobs/cleanup.js';
+import { checkFileSignature } from './security.js';
+import { UPLOAD_DIR } from './config.js';
+import multer from 'multer';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
 // Middleware
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
+  next();
+});
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:3000',
   credentials: true,
@@ -23,7 +31,8 @@ app.use('/api/settings', express.json({ limit: '3mb' }));
 app.use(express.json());
 
 // Servire file statici (media caricati)
-app.use('/uploads', express.static('uploads'));
+// Solo con link firmato e a tempo
+app.use('/uploads', checkFileSignature, express.static(UPLOAD_DIR));
 
 // Health check
 app.get('/health', (req, res) => {
@@ -62,6 +71,16 @@ app.get('/api', (req, res) => {
       media: '/api/media',
     }
   });
+});
+
+// Errori di caricamento e richieste malformate: risposta leggibile, senza dettagli interni
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  if (err instanceof multer.MulterError || err?.message?.startsWith('Tipo di file')) {
+    return res.status(400).json({ error: err.message });
+  }
+  if (err?.status === 400 || err?.status === 413) return res.status(err.status).json({ error: 'Richiesta non valida o troppo grande' });
+  console.error('Errore non gestito:', err);
+  res.status(500).json({ error: 'Errore del server' });
 });
 
 // Start server

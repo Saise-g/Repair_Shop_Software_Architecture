@@ -6,7 +6,7 @@ import { settingsApi } from '../services/api';
 import type { User } from '../types';
 
 // Badge verticale (54 × 86 mm) con barcode CODE128
-export default function BadgePrint({ user, onClose }: { user: User; onClose: () => void }) {
+export default function BadgePrint({ user, code, onClose }: { user: User; code: string; onClose: () => void }) {
   const svg = useRef<SVGSVGElement>(null);
   const [shop, setShop] = useState<{ name: string; logo?: string | null } | null>(null);
   useEffect(() => {
@@ -16,7 +16,8 @@ export default function BadgePrint({ user, onClose }: { user: User; onClose: () 
   }, []);
   useEffect(() => {
     if (shop === null || !svg.current) return;
-    JsBarcode(svg.current, user.barcode!, { format: 'CODE128', height: 40, width: 1.6, fontSize: 12, margin: 0 });
+    // Il codice non è scritto sotto le barre: non deve potersi copiare a occhio
+    JsBarcode(svg.current, code, { format: 'CODE128', height: 46, width: 1.8, margin: 0, displayValue: false });
     let cancelled = false;
     // Attende le immagini (un logo da URL può metterci più di un istante)
     const images = Array.from(document.querySelectorAll<HTMLImageElement>('#badge-document img'));
@@ -24,7 +25,7 @@ export default function BadgePrint({ user, onClose }: { user: User; onClose: () 
       if (!cancelled) { window.print(); onClose(); }
     });
     return () => { cancelled = true; };
-  }, [shop, user, onClose]);
+  }, [shop, code, onClose]);
 
   return createPortal(
     <div id="badge-document">
@@ -34,7 +35,7 @@ export default function BadgePrint({ user, onClose }: { user: User; onClose: () 
           : <strong>{shop?.name}</strong>}
         <Avatar user={user} className="flex h-28 w-28 shrink-0 items-center justify-center rounded-lg border border-black text-3xl font-bold" />
         <strong style={{ fontSize: '12pt', lineHeight: 1.2 }}>{user.name} {user.surname}</strong>
-        <svg ref={svg} style={{ maxWidth: '100%', height: 'auto' }} />
+        <svg ref={svg} />
       </div>
     </div>,
     document.body,

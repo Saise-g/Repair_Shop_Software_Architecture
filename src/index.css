@@ -97,3 +97,6 @@
   #print-document.compact .h-14 { height: 38px; }
   #print-document.compact .mt-3 { margin-top: 6px; }
 }
+
+/* Barcode del badge: larghezza fissa con margine bianco (JsBarcode riscrive lo stile inline) */
+#badge-document svg { width: 42mm !important; height: auto !important; flex-shrink: 0; }

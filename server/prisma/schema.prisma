@@ -14,7 +14,8 @@ model User {
   name         String
   surname      String
   roles         UserRole[] @default([])
-  barcode      String?  @unique
+  badgeHash    String?  @unique
+  tokenVersion Int      @default(0)
   active       Boolean  @default(true)
   deletedAt    DateTime?
   avatar       String?  @db.Text

@@ -1,5 +1,6 @@
 import { prisma } from '../prisma.js';
 import { logAction } from '../log.js';
+import { fileUrl } from '../security.js';
 import fs from 'fs';
 import path from 'path';
 import { Router, Response } from 'express';
@@ -46,28 +47,30 @@ router.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
     const tickets = await prisma.ticket.findMany({
       where,
       take: q ? 25 : 200,
-      include: {
+      select: {
+        id: true, ticketNumber: true, status: true, deviceDescription: true, issueDescription: true,
+        createdAt: true, location: true, urgent: true, pickupDate: true,
+        customer: { select: { name: true, surname: true, phone: true } },
+        category: { select: { name: true } },
         media: { where: { type: 'IMAGE' }, orderBy: { createdAt: 'asc' }, take: 1, select: { filename: true } },
-        customer: true,
-        category: true,
-        createdBy: {
-          select: { id: true, name: true, surname: true },
-        },
-        assignedTo: {
-          select: { id: true, name: true, surname: true },
-        },
       },
       orderBy: [{ urgent: 'desc' }, { createdAt: 'desc' }],
     });
-    res.json(tickets);
+    res.json(tickets.map((t) => ({ ...t, media: t.media.map((m) => ({ url: fileUrl(m.filename) })) })));
   } catch (error) {
     console.error('Errore lista ticket:', error);
     res.status(500).json({ error: 'Errore del server' });
   }
 });
 
-router.get('/station-token', authMiddleware, (req: AuthRequest, res: Response) => {
-  res.json({ token: stationToken(req.userId!) });
+router.get('/station-token', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: req.userId }, select: { id: true, tokenVersion: true } });
+    res.json({ token: stationToken(user) });
+  } catch (error) {
+    console.error('Errore token postazione:', error);
+    res.status(500).json({ error: 'Errore del server' });
+  }
 });
 
 // Nuovi check-in e dispositivi pronti dopo "since" (per le notifiche)
@@ -149,6 +152,9 @@ router.post('/', authMiddleware, async (req: AuthRequest, res: Response) => {
 
     if (!customerId || !categoryId || !deviceDescription || !issueDescription) {
       return res.status(400).json({ error: 'Tutti i campi sono obbligatori' });
+    }
+    if ([deviceDescription, issueDescription].some((v) => typeof v !== 'string' || v.length > 2000)) {
+      return res.status(400).json({ error: 'Descrizione e problema: massimo 2000 caratteri' });
     }
 
     if (!Number.isInteger(quoteCents) || quoteCents < 0 || quoteCents > 10_000_000) {
@@ -282,6 +288,9 @@ router.patch('/:id/status', authMiddleware, async (req: AuthRequest, res: Respon
 router.post('/:id/notes', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const { content, isInternal } = req.body;
+    if (content && (typeof content !== 'string' || content.length > 5000)) {
+      return res.status(400).json({ error: 'Nota troppo lunga (massimo 5000 caratteri)' });
+    }
 
     if (!content) {
       return res.status(400).json({ error: 'Contenuto nota obbligatorio' });

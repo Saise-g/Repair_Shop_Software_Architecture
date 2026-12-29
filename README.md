@@ -28,7 +28,7 @@ docker compose exec backend npx prisma db push
 docker compose exec backend npm run prisma:seed
 ```
 
-**4. Apri** http://localhost:3000 e accedi con `admin` / `admin123`.
+**4. Apri** http://localhost:3000 e accedi come `admin` con la password stampata dal comando precedente.
 
 ## Setup senza Docker (sviluppo locale)
 
@@ -79,17 +79,15 @@ Poi applica la modifica con `docker compose up -d` e ricarica la pagina con Ctrl
 
 - Da questo momento usa sempre l'indirizzo con l'IP, anche sulla macchina stessa.
 - Prenota l'IP nel router, così non cambia.
-- Cambia `JWT_SECRET` e le password di prova: il sito è accessibile a tutta la rete.
-- Puoi togliere il blocco `ports` di `postgres`, per non esporre il database.
+- Controlla che nessun account usi password deboli: il sito è accessibile a tutta la rete.
 
-## Utenti di prova
+## Account, badge e password
 
-| Ruolo | Username | Password | Barcode |
-|---|---|---|---|
-| Admin | `admin` | `admin123` | `ADMIN001` |
-| Operatore | `receptionist` | `reception123` | `REC001` |
-| Tecnico | `technician` | `tech123` | `TECH001` |
-| Tecnico + Admin | `capotecnico` | `capo123` | `CAPO001` |
+Su un database vuoto il seed crea solo l'account `admin` e **stampa una password casuale, una volta sola**. Gli altri account si creano dalla pagina **Account**.
+
+- **Badge:** si stampa dal dettaglio dell'account. Il codice è casuale e il server ne conserva solo l'impronta: ristampando, il badge precedente smette di funzionare. Un badge smarrito si revoca dalla stessa scheda.
+- **Password persa:** `docker compose exec backend npm run reset-password -- admin`
+- Dopo 10 accessi falliti, i tentativi da quell'indirizzo sono bloccati per 5 minuti.
 
 ## Indirizzi
 
@@ -141,7 +139,7 @@ Per esplorare i dati: `cd server && npx prisma studio` (richiede il setup locale
 
 ## Prima di andare in produzione
 
-La configurazione attuale è pensata per lo sviluppo. Cambia `JWT_SECRET` e le password (database e utenti di prova), usa HTTPS e configura i backup.
+La configurazione attuale è pensata per lo sviluppo. Usa HTTPS (senza, password e badge viaggiano in chiaro sulla rete), cambia la password del database e configura i backup di database e `server/uploads`.
 
 ## Licenza
 

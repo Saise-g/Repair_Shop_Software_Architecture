@@ -4,17 +4,19 @@ import { UserRole } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { AuthRequest, authMiddleware, requireAdmin } from '../middleware/auth.js';
+import { newBadgeCode, hashBadge } from '../security.js';
 
 const router = Router();
 const ROLE_VALUES = ['ADMIN', 'RECEPTIONIST', 'TECHNICIAN'] as const;
 
 const userSelect = {
   id: true, username: true, name: true, surname: true, roles: true,
-  barcode: true, avatar: true, active: true, createdAt: true, updatedAt: true,
+  badgeHash: true, avatar: true, active: true, createdAt: true, updatedAt: true,
   _count: { select: { createdTickets: true, assignedTickets: true, notes: true } },
 };
 
-function serialize(u: any) { return { ...u, role: u.roles[0] }; }
+// L'impronta del badge non lascia mai il server: al browser basta sapere se esiste
+function serialize({ badgeHash, ...u }: any) { return { ...u, hasBadge: !!badgeHash, role: u.roles[0] }; }
 
 const usernameRule = z.string().trim().toLowerCase()
   .regex(/^[a-z0-9._-]{3,32}$/, 'Username: 3-32 caratteri, solo minuscole, numeri, punto, underscore, trattino');
@@ -27,7 +29,6 @@ const createSchema = z.object({
   surname: z.string().trim().min(1, 'Cognome obbligatorio').max(60),
   password: z.string().min(8, 'La password deve avere almeno 8 caratteri').max(128),
   roles: rolesRule,
-  barcode: z.string().trim().toUpperCase().min(3).max(32).optional().or(z.literal('')),
   active: z.boolean().optional(),
 });
 
@@ -35,22 +36,11 @@ const updateSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   surname: z.string().trim().min(1).max(60).optional(),
   roles: rolesRule.optional(),
-  barcode: z.string().trim().toUpperCase().min(3).max(32).nullable().optional(),
   active: z.boolean().optional(),
   password: z.string().min(8).max(128).optional(),
 });
 
 function firstIssue(err: z.ZodError) { return err.issues[0]?.message ?? 'Dati non validi'; }
-
-async function generateBarcode(surname: string): Promise<string> {
-  const prefix = (surname.replace(/[^A-Za-z]/g, '').toUpperCase() + 'XXX').slice(0, 3);
-  for (let i = 0; i < 60; i++) {
-    const candidate = `${prefix}${String(Math.floor(Math.random() * 900) + 100)}`;
-    const taken = await prisma.user.findUnique({ where: { barcode: candidate } });
-    if (!taken) return candidate;
-  }
-  return `OP${Date.now().toString().slice(-8)}`;
-}
 
 async function otherActiveAdmins(excludeId: string) {
   return prisma.user.count({ where: { active: true, roles: { has: UserRole.ADMIN }, id: { not: excludeId } } });
@@ -68,7 +58,6 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       { name: { contains: q, mode: 'insensitive' } },
       { surname: { contains: q, mode: 'insensitive' } },
       { username: { contains: q, mode: 'insensitive' } },
-      { barcode: { contains: q, mode: 'insensitive' } },
     ];
     if (ROLE_VALUES.includes(role as UserRole)) where.roles = { has: role as UserRole };
     if (status === 'active') where.active = true;
@@ -85,17 +74,11 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     const data = parsed.data;
     const existing = await prisma.user.findUnique({ where: { username: data.username } });
     if (existing) return res.status(409).json({ error: `L'username "${data.username}" è già in uso` });
-    let barcode = data.barcode && data.barcode.length >= 3 ? data.barcode : await generateBarcode(data.surname);
-    const clash = await prisma.user.findUnique({ where: { barcode } });
-    if (clash) {
-      if (data.barcode) return res.status(409).json({ error: `Il barcode "${barcode}" è già assegnato` });
-      barcode = await generateBarcode(data.surname);
-    }
     const created = await prisma.user.create({
       data: {
         username: data.username, name: data.name, surname: data.surname,
-        passwordHash: await bcrypt.hash(data.password, 10),
-        roles: data.roles, barcode, active: data.active ?? true,
+        passwordHash: await bcrypt.hash(data.password, 12),
+        roles: data.roles, active: data.active ?? true,
       },
       select: userSelect,
     });
@@ -117,19 +100,15 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
     if (isSelf && !nextRoles.includes(UserRole.ADMIN)) return res.status(400).json({ error: 'Non puoi rimuovere il ruolo Admin dal tuo account' });
     const losesAdmin = target.active && target.roles.includes(UserRole.ADMIN) && !(nextActive && nextRoles.includes(UserRole.ADMIN));
     if (losesAdmin && (await otherActiveAdmins(target.id)) === 0) return res.status(400).json({ error: 'Deve restare almeno un amministratore attivo' });
-    if (data.barcode) {
-      const clash = await prisma.user.findFirst({ where: { barcode: data.barcode, id: { not: target.id } } });
-      if (clash) return res.status(409).json({ error: `Il barcode "${data.barcode}" è già assegnato` });
-    }
     const updated = await prisma.user.update({
       where: { id: target.id },
       data: {
         ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.surname !== undefined ? { surname: data.surname } : {}),
         ...(data.roles !== undefined ? { roles: data.roles } : {}),
-        ...(data.barcode !== undefined ? { barcode: data.barcode || null } : {}),
         ...(data.active !== undefined ? { active: data.active } : {}),
-        ...(data.password ? { passwordHash: await bcrypt.hash(data.password, 10) } : {}),
+        // Con la nuova password le sessioni aperte non valgono più
+        ...(data.password ? { passwordHash: await bcrypt.hash(data.password, 12), tokenVersion: { increment: 1 } } : {}),
       },
       select: userSelect,
     });
@@ -157,6 +136,31 @@ router.post('/:id/restore', async (req: AuthRequest, res: Response) => {
     const restored = await prisma.user.update({ where: { id: target.id }, data: { active: true }, select: userSelect });
     res.json(serialize(restored));
   } catch (e) { console.error('Errore ripristino:', e); res.status(500).json({ error: 'Errore durante il ripristino' }); }
+});
+
+// Nuovo badge: il codice si vede solo in questa risposta, quello precedente smette di funzionare
+router.post('/:id/badge', async (req: AuthRequest, res: Response) => {
+  try {
+    const target = await prisma.user.findUnique({ where: { id: req.params.id } });
+    if (!target?.active || target.deletedAt) return res.status(404).json({ error: 'Account non trovato o archiviato' });
+    const code = newBadgeCode();
+    await prisma.user.update({
+      where: { id: target.id },
+      // Sostituendo il badge di un altro si chiudono anche le sue sessioni
+      data: { badgeHash: hashBadge(code), ...(target.id !== req.userId ? { tokenVersion: { increment: 1 } } : {}) },
+    });
+    res.json({ code });
+  } catch (e) { console.error('Errore creazione badge:', e); res.status(500).json({ error: 'Badge non creato' }); }
+});
+
+router.delete('/:id/badge', async (req: AuthRequest, res: Response) => {
+  try {
+    await prisma.user.update({
+      where: { id: req.params.id },
+      data: { badgeHash: null, ...(req.params.id !== req.userId ? { tokenVersion: { increment: 1 } } : {}) },
+    });
+    res.json({ message: 'Badge revocato' });
+  } catch (e) { console.error('Errore revoca badge:', e); res.status(500).json({ error: 'Revoca non riuscita' }); }
 });
 
 // Immagine profilo (data URL ridotta dal browser); null la rimuove
@@ -187,7 +191,7 @@ router.delete('/:id/permanent', async (req: AuthRequest, res: Response) => {
       // Lo storico punta a questo account: resta solo il nome, senza accesso, username o badge
       await prisma.user.update({
         where: { id: target.id },
-        data: { deletedAt: new Date(), avatar: null, username: `del-${target.id.slice(0, 8)}`, barcode: null, passwordHash: '', roles: [] },
+        data: { deletedAt: new Date(), avatar: null, username: `del-${target.id.slice(0, 8)}`, badgeHash: null, passwordHash: '', roles: [] },
       });
     }
     res.json({ message: 'Account eliminato' });

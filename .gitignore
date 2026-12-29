@@ -46,3 +46,7 @@ server/prisma/migrations/migration_lock.toml
 Thumbs.db
 .next/
 *.log
+
+# Dati locali: foto dei clienti e chiave segreta
+server/uploads/
+server/data/

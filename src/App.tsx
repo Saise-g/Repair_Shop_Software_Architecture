@@ -1,19 +1,21 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import LoginPage from './pages/LoginPage';
-import DashboardPage from './pages/DashboardPage';
-import CheckinPage from './pages/CheckinPage';
-import LabPage from './pages/LabPage';
 import GlobalSearch from './components/GlobalSearch';
-import UsersPage from './pages/UsersPage';
-import CustomersPage from './pages/CustomersPage';
-import SettingsPage from './pages/SettingsPage';
 import api, { settingsApi } from './services/api';
 import Avatar from './components/Avatar';
 import IdleLogout from './components/IdleLogout';
 import { endSession, isStationPc, remaining } from './services/session';
 import StationControl from './components/Station';
 import type { User } from './types';
+
+// Ogni pagina si scarica solo quando serve (il login resta leggero)
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const CheckinPage = lazy(() => import('./pages/CheckinPage'));
+const LabPage = lazy(() => import('./pages/LabPage'));
+const UsersPage = lazy(() => import('./pages/UsersPage'));
+const CustomersPage = lazy(() => import('./pages/CustomersPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 function rolesOf(user: User): string[] {
   return user.roles ?? (user.role ? [user.role] : []);
@@ -77,6 +79,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     api.get('/api/auth/me').then(({ data }) => { localStorage.setItem('user', JSON.stringify(data)); refresh((n) => n + 1); }).catch(() => {});
   }, []);
+  const [weak, setWeak] = useState<string[]>([]);
   const user: User = JSON.parse(localStorage.getItem('user') || '{}');
   const isAdmin = rolesOf(user).includes('ADMIN');
   const navClass = (path: string) =>
@@ -85,6 +88,10 @@ function Layout({ children }: { children: React.ReactNode }) {
         ? 'bg-cyan-50 text-cyan-700'
         : 'text-gray-700 hover:bg-gray-100'
     }`;
+
+  useEffect(() => {
+    if (isAdmin) api.get('/api/auth/weak-accounts').then((r) => setWeak(r.data)).catch(() => {});
+  }, [isAdmin, location.pathname === '/utenti']);
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -137,6 +144,12 @@ function Layout({ children }: { children: React.ReactNode }) {
           <IdleLogout />
         </header>
 
+        {weak.length > 0 && (
+          <div role="alert" className="border-b border-amber-300 bg-amber-50 px-6 py-2 text-sm font-semibold text-amber-900">
+            Password di prova ancora in uso per: {weak.join(', ')}. Cambiala o archivia l’account dalla pagina Account.
+          </div>
+        )}
+
         {/* Main Content */}
         <main className="px-6 py-6">
           {children}
@@ -149,6 +162,7 @@ function Layout({ children }: { children: React.ReactNode }) {
 function App() {
   return (
     <BrowserRouter>
+      <Suspense fallback={<div className="p-8 text-center text-gray-500">Caricamento…</div>}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         
@@ -192,6 +206,7 @@ function App() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

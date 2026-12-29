@@ -1,52 +1,24 @@
-import multer from 'multer';
-import path from 'path';
+import crypto from 'crypto';
 import fs from 'fs';
+import multer from 'multer';
+import { UPLOAD_DIR } from '../config.js';
 
-// Crea la cartella uploads se non esiste
-const uploadDir = path.join(process.cwd(), 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-// Configurazione storage
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, uniqueSuffix + '-' + file.originalname);
-  },
-});
-
-// Filtro per tipo di file (solo immagini e video)
-const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
-  const allowedMimeTypes = [
-    // Immagini
-    'image/jpeg',
-    'image/jpg',
-    'image/png',
-    'image/gif',
-    'image/webp',
-    // Video
-    'video/mp4',
-    'video/quicktime',
-    'video/x-msvideo',
-    'video/webm',
-  ];
-
-  if (allowedMimeTypes.includes(file.mimetype)) {
-    cb(null, true);
-  } else {
-    cb(new Error('Tipo di file non supportato. Sono ammessi solo immagini e video.'));
-  }
+// L'estensione la decide il server in base al tipo ammesso, mai il nome inviato dal browser
+const EXTENSIONS: Record<string, string> = {
+  'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp',
+  'video/mp4': '.mp4', 'video/quicktime': '.mov', 'video/x-msvideo': '.avi', 'video/webm': '.webm',
 };
 
-// Configura multer
 export const upload = multer({
-  storage,
-  fileFilter,
-  limits: {
-    fileSize: 100 * 1024 * 1024, // 100MB max per file
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (_req, file, cb) => cb(null, crypto.randomUUID() + EXTENSIONS[file.mimetype]),
+  }),
+  fileFilter: (_req, file, cb) => {
+    if (Object.hasOwn(EXTENSIONS, file.mimetype)) cb(null, true);
+    else cb(new Error('Tipo di file non supportato. Sono ammessi solo immagini e video.'));
   },
+  limits: { fileSize: 100 * 1024 * 1024, files: 10 },
 });

@@ -1,57 +1,46 @@
 import { prisma } from '../prisma.js';
 import { logAction } from '../log.js';
-import { Router, Request, Response } from 'express';
+import { Router, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { AuthRequest, authMiddleware } from '../middleware/auth.js';
 import { upload } from '../middleware/upload.js';
+import { fileUrl } from '../security.js';
+import { UPLOAD_DIR } from '../config.js';
 
 const router = Router();
 
 // Upload media per un ticket
 router.post('/upload/:ticketId', authMiddleware, upload.array('files', 10), async (req: AuthRequest, res: Response) => {
+  const files = (req.files ?? []) as Express.Multer.File[];
+  // Se qualcosa va storto i file già scritti su disco non devono restare
+  const discard = () => files.forEach((f) => fs.rmSync(f.path, { force: true }));
   try {
     const { ticketId } = req.params;
-    const { noteId } = req.body;
-    const files = req.files as Express.Multer.File[];
-
-    if (!files || files.length === 0) {
-      return res.status(400).json({ error: 'Nessun file caricato' });
-    }
-
-    // Verifica che il ticket esista
-    const ticket = await prisma.ticket.findUnique({
-      where: { id: ticketId },
-    });
-
-    if (!ticket) {
+    if (!files.length) return res.status(400).json({ error: 'Nessun file caricato' });
+    if (!(await prisma.ticket.findUnique({ where: { id: ticketId }, select: { id: true } }))) {
+      discard();
       return res.status(404).json({ error: 'Ticket non trovato' });
     }
 
-    const mediaRecords = [];
-
     for (const file of files) {
-      const isVideo = file.mimetype.startsWith('video/');
-      
-      const media = await prisma.ticketMedia.create({
+      await prisma.ticketMedia.create({
         data: {
           ticketId,
-          noteId: noteId || null,
           filename: file.filename,
-          originalName: file.originalname,
+          originalName: file.originalname.slice(0, 200),
           mimeType: file.mimetype,
           size: file.size,
-          type: isVideo ? 'VIDEO' : 'IMAGE',
+          type: file.mimetype.startsWith('video/') ? 'VIDEO' : 'IMAGE',
           uploadedById: req.userId!,
         },
       });
-
-      mediaRecords.push(media);
-      await logAction(ticketId, req.userId!, `File caricato: ${file.originalname}`);
+      await logAction(ticketId, req.userId!, `File caricato: ${file.originalname.slice(0, 200)}`);
     }
 
-    res.status(201).json(mediaRecords);
+    res.status(201).json({ message: 'File caricati' });
   } catch (error) {
+    discard();
     console.error('Errore upload media:', error);
     res.status(500).json({ error: 'Errore durante il caricamento dei file' });
   }
@@ -72,7 +61,7 @@ router.get('/ticket/:ticketId', authMiddleware, async (req: AuthRequest, res: Re
       orderBy: { createdAt: 'desc' },
     });
 
-    res.json(media);
+    res.json(media.map((m) => ({ ...m, url: fileUrl(m.filename) })));
   } catch (error) {
     console.error('Errore lista media:', error);
     res.status(500).json({ error: 'Errore del server' });
@@ -97,7 +86,7 @@ router.delete('/:id', authMiddleware, async (req: AuthRequest, res: Response) =>
     }
 
     // Elimina il file fisico
-    const filePath = path.join(process.cwd(), 'uploads', media.filename);
+    const filePath = path.join(UPLOAD_DIR, media.filename);
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }
@@ -111,24 +100,6 @@ router.delete('/:id', authMiddleware, async (req: AuthRequest, res: Response) =>
     res.json({ message: 'Media eliminato' });
   } catch (error) {
     console.error('Errore eliminazione media:', error);
-    res.status(500).json({ error: 'Errore del server' });
-  }
-});
-
-// Serve i file media (accesso pubblico ai file caricati)
-router.get('/file/:filename', async (req: Request, res: Response) => {
-  try {
-    const { filename } = req.params;
-    // basename impedisce di uscire dalla cartella uploads (es. "../")
-    const filePath = path.join(process.cwd(), 'uploads', path.basename(filename));
-
-    if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
-      return res.status(404).json({ error: 'File non trovato' });
-    }
-
-    res.sendFile(filePath);
-  } catch (error) {
-    console.error('Errore serve file:', error);
     res.status(500).json({ error: 'Errore del server' });
   }
 });
