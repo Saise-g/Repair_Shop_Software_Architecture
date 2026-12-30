@@ -5,6 +5,7 @@ import api, { settingsApi } from './services/api';
 import Avatar from './components/Avatar';
 import IdleLogout from './components/IdleLogout';
 import { endSession, isStationPc, remaining } from './services/session';
+import ThemeToggle from './components/ThemeToggle';
 import StationControl from './components/Station';
 import type { User } from './types';
 
@@ -106,7 +107,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       <aside className="flex shrink-0 flex-col gap-4 border-b border-gray-200 bg-white p-4 md:sticky md:top-0 md:h-screen md:w-56 md:overflow-y-auto md:border-b-0 md:border-r">
         <button onClick={() => navigate('/')} className="text-left">
           {shop?.logoBase64 || shop?.logoUrl ? (
-            <img src={shop.logoBase64 || shop.logoUrl} alt={shop.name || ''} className="h-12 w-auto max-w-full object-contain" />
+            <img src={shop.logoBase64 || shop.logoUrl} alt={shop.name || ''} className="shop-logo h-12 w-auto max-w-full object-contain" />
           ) : (
             <h1 className="text-lg font-bold text-gray-900 leading-tight">
               {shop?.name || 'Centro Riparazioni'}
@@ -142,6 +143,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         {/* Barra superiore */}
         <header className="flex h-16 items-center gap-4 border-b border-gray-200 bg-white px-6">
           <div className="min-w-0 flex-1"><GlobalSearch /></div>
+          <ThemeToggle />
           <StationControl />
           <IdleLogout />
         </header>

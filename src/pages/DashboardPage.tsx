@@ -48,9 +48,9 @@ export default function DashboardPage() {
   const matches = (t: Ticket, f: TicketStatus | 'CALL') => (f === 'CALL' ? t.callStatus === 'NO' : t.status === f);
   const shown = filter ? tickets.filter((t) => matches(t, filter)) : tickets;
   const cards = [
-    { key: null, label: 'Ticket attivi', count: activeTickets.length, color: 'text-gray-900' },
-    { key: 'CALL' as const, label: 'Da chiamare', count: tickets.filter((t) => matches(t, 'CALL')).length, color: 'text-amber-600' },
-    ...STATUSES.map((status) => ({ key: status, label: STATUS_LABEL[status], count: tickets.filter((t) => matches(t, status)).length, color: 'text-blue-600' })),
+    { key: null, label: 'Ticket attivi', count: activeTickets.length, color: 'bg-white text-gray-900' },
+    { key: 'CALL' as const, label: 'Da chiamare', count: tickets.filter((t) => matches(t, 'CALL')).length, color: 'bg-orange-200 text-orange-900' },
+    ...STATUSES.map((status) => ({ key: status, label: STATUS_LABEL[status], count: tickets.filter((t) => matches(t, status)).length, color: STATUS_COLOR[status] })),
   ];
   const recent = [
     ...order(shown.filter(isUrgent)),
@@ -87,9 +87,9 @@ export default function DashboardPage() {
       <div className="grid grid-cols-3 gap-3 md:grid-cols-5 2xl:grid-cols-9">
         {cards.map((c) => (
           <button key={c.label} type="button" onClick={() => setFilter(filter === c.key ? null : c.key)} aria-pressed={filter === c.key}
-            className={`rounded-lg p-3 text-left shadow ${filter === c.key ? 'bg-blue-50 ring-2 ring-blue-500' : 'bg-white hover:bg-gray-50'}`}>
-            <div className="text-xs font-medium text-gray-500">{c.label}</div>
-            <div className={`text-2xl font-bold mt-1 ${c.color}`}>{c.count}</div>
+            className={`rounded-lg p-3 text-left shadow transition hover:brightness-95 ${c.color} ${filter === c.key ? 'ring-4 ring-current' : ''}`}>
+            <div className="text-xs font-semibold">{c.label}</div>
+            <div className="text-2xl font-bold mt-1">{c.count}</div>
           </button>
         ))}
       </div>

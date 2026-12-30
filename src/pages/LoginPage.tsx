@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import api from '../services/api';
+import ThemeToggle from '../components/ThemeToggle';
 import StationControl from '../components/Station';
 import { touch, setIdleSeconds } from '../services/session';
 import React, { useState } from 'react';
@@ -60,7 +61,7 @@ export default function LoginPage() {
       <div className="max-w-md w-full bg-white rounded-lg shadow-md p-8">
         <div className="text-center mb-8">
           {shop?.logo
-            ? <img src={shop.logo} alt={shop.name} className="mx-auto mb-3 max-h-24 max-w-full object-contain" />
+            ? <img src={shop.logo} alt={shop.name} className="shop-logo mx-auto mb-3 max-h-24 max-w-full object-contain" />
             : <h1 className="text-3xl font-bold text-gray-900 mb-2 min-h-9">{shop?.name}</h1>}
           <p className="text-gray-600">Accedi al sistema gestionale</p>
         </div>
@@ -160,6 +161,7 @@ export default function LoginPage() {
           </form>
         )}
       </div>
+      <ThemeToggle className="fixed right-4 top-4 bg-white" />
       <StationControl loginScreen />
     </div>
   );
