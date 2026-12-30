@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ScrollX from '../components/ScrollX';
 import { ticketsApi } from '../services/api';
 import type { Ticket } from '../types';
 
@@ -26,7 +27,8 @@ export default function ArchivePage() {
         <h1 className="text-3xl font-bold text-gray-900">Storico</h1>
         <p className="text-gray-600 mt-1">Riparazioni consegnate ai clienti{data ? `: ${data.total}` : ''}</p>
       </div>
-      <div className="overflow-x-auto bg-white rounded-lg shadow">
+      <div className="bg-white rounded-lg shadow">
+        <ScrollX>
         <table className="min-w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase tracking-wider text-gray-500">
             <tr>{['Ticket', 'Cliente', 'Dispositivo', 'Accettato', 'Consegnato'].map((h) => <th key={h} className="px-3 py-3">{h}</th>)}</tr>
@@ -43,6 +45,7 @@ export default function ArchivePage() {
             ))}
           </tbody>
         </table>
+        </ScrollX>
         {(error || !data || data.items.length === 0) && (
           <p className="p-6 text-center text-gray-500">{error ? 'Caricamento non riuscito' : data ? 'Nessuna riparazione consegnata' : 'Caricamento…'}</p>
         )}

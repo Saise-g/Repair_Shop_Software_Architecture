@@ -100,3 +100,11 @@
 
 /* Barcode del badge: larghezza fissa con margine bianco (JsBarcode riscrive lo stile inline) */
 #badge-document svg { width: 42mm !important; height: auto !important; flex-shrink: 0; }
+
+/* Barra di scorrimento sempre visibile, anche dove il sistema la nasconderebbe */
+.scroll-x-bar::-webkit-scrollbar { height: 14px; }
+.scroll-x-bar::-webkit-scrollbar-track { background: #f1f5f9; }
+.scroll-x-bar::-webkit-scrollbar-thumb { background: #64748b; border-radius: 7px; border: 3px solid #f1f5f9; }
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-x-bar { scrollbar-color: #64748b #f1f5f9; }
+}

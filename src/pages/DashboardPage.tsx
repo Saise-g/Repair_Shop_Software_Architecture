@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ticketsApi } from '../services/api';
-import type { Ticket } from '../types';
+import type { Ticket, TicketStatus } from '../types';
 import { mediaUrl } from '../services/api';
+import ScrollX from '../components/ScrollX';
 import { STATUS_LABEL, STATUS_COLOR, STATUSES, LOCATION_LABEL, formatDay } from '../constants/status';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sortBy, setSortBy] = useState<'date' | 'status'>('date');
+  const [sortBy, setSortBy] = useState<'date' | 'pickup'>('date');
   const [ascending, setAscending] = useState(true);
-  const [onlyToCall, setOnlyToCall] = useState(false);
+  // null = tutti; CALL = da richiamare; altrimenti uno stato
+  const [filter, setFilter] = useState<TicketStatus | 'CALL' | null>(null);
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
   useEffect(() => {
@@ -30,21 +32,26 @@ export default function DashboardPage() {
   };
 
   const activeTickets = tickets.filter(t => t.status !== 'CANCELLED');
-  const inProgressTickets = tickets.filter(t => t.status === 'IN_PROGRESS');
-  const completedTickets = tickets.filter(t => t.status === 'COMPLETED' || t.status === 'WAITING_APPROVAL');
 
   // FIFO: dalla riparazione più vecchia. In cima le urgenti, poi quelle assegnate a chi è collegato
   const isOpen = (t: Ticket) => !['COMPLETED', 'CANCELLED'].includes(t.status);
   const isUrgent = (t: Ticket) => !!t.urgent && isOpen(t);
   const isMine = (t: Ticket) => t.assignedTo?.id === user.id && isOpen(t);
   const order = (list: Ticket[]) => [...list].sort((a, b) => {
-    const byDate = a.createdAt.localeCompare(b.createdAt);
-    const diff = sortBy === 'status' ? STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || byDate : byDate;
+    // Ordinando per ritiro, chi non ha una data va sempre in fondo
+    if (sortBy === 'pickup' && !a.pickupDate !== !b.pickupDate) return a.pickupDate ? -1 : 1;
+    const byPickup = sortBy === 'pickup' ? (a.pickupDate ?? '').localeCompare(b.pickupDate ?? '') : 0;
+    const diff = byPickup || a.createdAt.localeCompare(b.createdAt);
     return ascending ? diff : -diff;
   });
   // Da richiamare: l'ultima chiamata è rimasta senza risposta
-  const toCall = tickets.filter((t) => t.callStatus === 'NO');
-  const shown = onlyToCall ? toCall : tickets;
+  const matches = (t: Ticket, f: TicketStatus | 'CALL') => (f === 'CALL' ? t.callStatus === 'NO' : t.status === f);
+  const shown = filter ? tickets.filter((t) => matches(t, filter)) : tickets;
+  const cards = [
+    { key: null, label: 'Ticket attivi', count: activeTickets.length, color: 'text-gray-900' },
+    { key: 'CALL' as const, label: 'Da chiamare', count: tickets.filter((t) => matches(t, 'CALL')).length, color: 'text-amber-600' },
+    ...STATUSES.map((status) => ({ key: status, label: STATUS_LABEL[status], count: tickets.filter((t) => matches(t, status)).length, color: 'text-blue-600' })),
+  ];
   const recent = [
     ...order(shown.filter(isUrgent)),
     ...order(shown.filter((t) => !isUrgent(t) && isMine(t))),
@@ -77,24 +84,14 @@ export default function DashboardPage() {
       </div>
 
       {/* Statistiche */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="text-sm font-medium text-gray-500">Ticket Attivi</div>
-          <div className="text-3xl font-bold text-gray-900 mt-2">{activeTickets.length}</div>
-        </div>
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="text-sm font-medium text-gray-500">In Lavorazione</div>
-          <div className="text-3xl font-bold text-blue-600 mt-2">{inProgressTickets.length}</div>
-        </div>
-        <button type="button" onClick={() => setOnlyToCall(!onlyToCall)} aria-pressed={onlyToCall}
-          className={`rounded-lg p-6 text-left shadow ${onlyToCall ? 'bg-amber-50 ring-2 ring-amber-500' : 'bg-white hover:bg-amber-50'}`}>
-          <div className="text-sm font-medium text-gray-500">Da chiamare{onlyToCall && ' · clicca per vedere tutti'}</div>
-          <div className="text-3xl font-bold text-amber-600 mt-2">{toCall.length}</div>
-        </button>
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="text-sm font-medium text-gray-500">Completati</div>
-          <div className="text-3xl font-bold text-green-600 mt-2">{completedTickets.length}</div>
-        </div>
+      <div className="grid grid-cols-3 gap-3 md:grid-cols-5 2xl:grid-cols-9">
+        {cards.map((c) => (
+          <button key={c.label} type="button" onClick={() => setFilter(filter === c.key ? null : c.key)} aria-pressed={filter === c.key}
+            className={`rounded-lg p-3 text-left shadow ${filter === c.key ? 'bg-blue-50 ring-2 ring-blue-500' : 'bg-white hover:bg-gray-50'}`}>
+            <div className="text-xs font-medium text-gray-500">{c.label}</div>
+            <div className={`text-2xl font-bold mt-1 ${c.color}`}>{c.count}</div>
+          </button>
+        ))}
       </div>
 
       {/* Lista Riparazioni in negozio */}
@@ -104,9 +101,9 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2">
           <label className="text-sm text-gray-600">
             Ordina per{' '}
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'date' | 'status')} className="rounded-md border border-gray-300 px-2 py-1">
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'date' | 'pickup')} className="rounded-md border border-gray-300 px-2 py-1">
               <option value="date">Data di apertura</option>
-              <option value="status">Stato</option>
+              <option value="pickup">Data di ritiro</option>
             </select>
           </label>
           <button type="button" onClick={() => setAscending(!ascending)} className="rounded-md border border-gray-300 px-2 py-1 text-sm text-gray-600">
@@ -114,7 +111,7 @@ export default function DashboardPage() {
           </button>
           </div>
         </div>
-        <div className="overflow-x-auto">
+        <ScrollX>
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>
@@ -188,12 +185,12 @@ export default function DashboardPage() {
               ))}
             </tbody>
           </table>
+          </ScrollX>
           {recent.length === 0 && (
             <div className="text-center py-12 text-gray-500">
               Nessun ticket
             </div>
           )}
-        </div>
       </div>
     </div>
   );
